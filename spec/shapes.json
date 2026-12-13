@@ -1,0 +1,1772 @@
+{
+  "shapes": {
+    "stairs": {
+      "parts": [
+        {
+          "when": {
+            "half": "bottom",
+            "shape": "straight"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ],
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "bottom",
+            "shape": "outer_left"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ],
+            [
+              0,
+              8,
+              0,
+              8,
+              16,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "bottom",
+            "shape": "outer_right"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ],
+            [
+              8,
+              8,
+              0,
+              16,
+              16,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "bottom",
+            "shape": "inner_left"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ],
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              8
+            ],
+            [
+              0,
+              8,
+              8,
+              8,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "bottom",
+            "shape": "inner_right"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ],
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              8
+            ],
+            [
+              8,
+              8,
+              8,
+              16,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "top",
+            "shape": "straight"
+          },
+          "boxes": [
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              16
+            ],
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "top",
+            "shape": "outer_left"
+          },
+          "boxes": [
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              16
+            ],
+            [
+              0,
+              0,
+              0,
+              8,
+              8,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "top",
+            "shape": "outer_right"
+          },
+          "boxes": [
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              16
+            ],
+            [
+              8,
+              0,
+              0,
+              16,
+              8,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "top",
+            "shape": "inner_left"
+          },
+          "boxes": [
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              16
+            ],
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              8
+            ],
+            [
+              0,
+              0,
+              8,
+              8,
+              8,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "half": "top",
+            "shape": "inner_right"
+          },
+          "boxes": [
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              16
+            ],
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              8
+            ],
+            [
+              8,
+              0,
+              8,
+              16,
+              8,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "slab": {
+      "parts": [
+        {
+          "when": {
+            "type": "bottom"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "type": "top"
+          },
+          "boxes": [
+            [
+              0,
+              8,
+              0,
+              16,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "type": "double"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              16,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "fence": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              6,
+              0,
+              6,
+              10,
+              16,
+              10
+            ]
+          ]
+        },
+        {
+          "when": {
+            "north": "true"
+          },
+          "boxes": [
+            [
+              7,
+              12,
+              0,
+              9,
+              15,
+              8
+            ],
+            [
+              7,
+              6,
+              0,
+              9,
+              9,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "east": "true"
+          },
+          "boxes": [
+            [
+              8,
+              12,
+              7,
+              16,
+              15,
+              9
+            ],
+            [
+              8,
+              6,
+              7,
+              16,
+              9,
+              9
+            ]
+          ]
+        },
+        {
+          "when": {
+            "south": "true"
+          },
+          "boxes": [
+            [
+              7,
+              12,
+              8,
+              9,
+              15,
+              16
+            ],
+            [
+              7,
+              6,
+              8,
+              9,
+              9,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "west": "true"
+          },
+          "boxes": [
+            [
+              0,
+              12,
+              7,
+              8,
+              15,
+              9
+            ],
+            [
+              0,
+              6,
+              7,
+              8,
+              9,
+              9
+            ]
+          ]
+        }
+      ]
+    },
+    "wall": {
+      "parts": [
+        {
+          "when": {
+            "up": "true"
+          },
+          "boxes": [
+            [
+              4,
+              0,
+              4,
+              12,
+              16,
+              12
+            ]
+          ]
+        },
+        {
+          "when": {
+            "north": "low"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              0,
+              11,
+              14,
+              11
+            ]
+          ]
+        },
+        {
+          "when": {
+            "north": "tall"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              0,
+              11,
+              16,
+              11
+            ]
+          ]
+        },
+        {
+          "when": {
+            "east": "low"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              5,
+              16,
+              14,
+              11
+            ]
+          ]
+        },
+        {
+          "when": {
+            "east": "tall"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              5,
+              16,
+              16,
+              11
+            ]
+          ]
+        },
+        {
+          "when": {
+            "south": "low"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              5,
+              11,
+              14,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "south": "tall"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              5,
+              11,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "west": "low"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              5,
+              11,
+              14,
+              11
+            ]
+          ]
+        },
+        {
+          "when": {
+            "west": "tall"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              5,
+              11,
+              16,
+              11
+            ]
+          ]
+        }
+      ]
+    },
+    "pane": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              7,
+              0,
+              7,
+              9,
+              16,
+              9
+            ]
+          ]
+        },
+        {
+          "when": {
+            "north": "true"
+          },
+          "boxes": [
+            [
+              7,
+              0,
+              0,
+              9,
+              16,
+              8
+            ]
+          ]
+        },
+        {
+          "when": {
+            "east": "true"
+          },
+          "boxes": [
+            [
+              8,
+              0,
+              7,
+              16,
+              16,
+              9
+            ]
+          ]
+        },
+        {
+          "when": {
+            "south": "true"
+          },
+          "boxes": [
+            [
+              7,
+              0,
+              8,
+              9,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "west": "true"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              7,
+              8,
+              16,
+              9
+            ]
+          ]
+        }
+      ]
+    },
+    "door": {
+      "parts": [
+        {
+          "when": {
+            "open": "false"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              13,
+              16,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "open": "true",
+            "hinge": "right"
+          },
+          "boxes": [
+            [
+              13,
+              0,
+              0,
+              16,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "open": "true",
+            "hinge": "left"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              3,
+              16,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "trapdoor": {
+      "parts": [
+        {
+          "when": {
+            "open": "false",
+            "half": "bottom"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              3,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "open": "false",
+            "half": "top"
+          },
+          "boxes": [
+            [
+              0,
+              13,
+              0,
+              16,
+              16,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "open": "true"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              13,
+              16,
+              16,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "carpet": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              1,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "snow": {
+      "parts": [
+        {
+          "when": {
+            "layers": "1"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "2"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              4,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "3"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              6,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "4"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "5"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              10,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "6"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              12,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "7"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              14,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "layers": "8"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              16,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "torch": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              6,
+              0,
+              6,
+              10,
+              10,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    "wall_torch": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              5.5,
+              3,
+              11,
+              10.5,
+              13,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "lantern": {
+      "parts": [
+        {
+          "when": {
+            "hanging": "false"
+          },
+          "boxes": [
+            [
+              6,
+              7,
+              6,
+              10,
+              9,
+              10
+            ],
+            [
+              5,
+              0,
+              5,
+              11,
+              7,
+              11
+            ]
+          ]
+        },
+        {
+          "when": {
+            "hanging": "true"
+          },
+          "boxes": [
+            [
+              6,
+              8,
+              6,
+              10,
+              10,
+              10
+            ],
+            [
+              5,
+              1,
+              5,
+              11,
+              8,
+              11
+            ]
+          ]
+        }
+      ]
+    },
+    "chain": {
+      "parts": [
+        {
+          "when": {
+            "axis": "x"
+          },
+          "boxes": [
+            [
+              0,
+              6.5,
+              6.5,
+              16,
+              9.5,
+              9.5
+            ]
+          ]
+        },
+        {
+          "when": {
+            "axis": "y"
+          },
+          "boxes": [
+            [
+              6.5,
+              0,
+              6.5,
+              9.5,
+              16,
+              9.5
+            ]
+          ]
+        },
+        {
+          "when": {
+            "axis": "z"
+          },
+          "boxes": [
+            [
+              6.5,
+              6.5,
+              0,
+              9.5,
+              9.5,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "ladder": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              0,
+              0,
+              13,
+              16,
+              16,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "bed": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              0,
+              3,
+              0,
+              16,
+              9,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "part": "foot"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              13,
+              3,
+              3,
+              16
+            ],
+            [
+              13,
+              0,
+              13,
+              16,
+              3,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "part": "head"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              3,
+              3,
+              3
+            ],
+            [
+              13,
+              0,
+              0,
+              16,
+              3,
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    "chest": {
+      "parts": [
+        {
+          "when": {
+            "type": "single"
+          },
+          "boxes": [
+            [
+              1,
+              0,
+              1,
+              15,
+              14,
+              15
+            ]
+          ]
+        },
+        {
+          "when": {
+            "type": "left"
+          },
+          "boxes": [
+            [
+              1,
+              0,
+              1,
+              16,
+              14,
+              15
+            ]
+          ]
+        },
+        {
+          "when": {
+            "type": "right"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              1,
+              15,
+              14,
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    "ender_chest": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              1,
+              0,
+              1,
+              15,
+              14,
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    "button": {
+      "parts": [
+        {
+          "when": {
+            "face": "wall",
+            "powered": "false"
+          },
+          "boxes": [
+            [
+              5,
+              6,
+              14,
+              11,
+              10,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "wall",
+            "powered": "true"
+          },
+          "boxes": [
+            [
+              5,
+              6,
+              15,
+              11,
+              10,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "floor",
+            "powered": "false"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              6,
+              11,
+              2,
+              10
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "floor",
+            "powered": "true"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              6,
+              11,
+              1,
+              10
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "ceiling",
+            "powered": "false"
+          },
+          "boxes": [
+            [
+              5,
+              14,
+              6,
+              11,
+              16,
+              10
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "ceiling",
+            "powered": "true"
+          },
+          "boxes": [
+            [
+              5,
+              15,
+              6,
+              11,
+              16,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    "lever": {
+      "parts": [
+        {
+          "when": {
+            "face": "wall"
+          },
+          "boxes": [
+            [
+              5,
+              4,
+              10,
+              11,
+              12,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "floor"
+          },
+          "boxes": [
+            [
+              5,
+              0,
+              4,
+              11,
+              6,
+              12
+            ]
+          ]
+        },
+        {
+          "when": {
+            "face": "ceiling"
+          },
+          "boxes": [
+            [
+              5,
+              10,
+              4,
+              11,
+              16,
+              12
+            ]
+          ]
+        }
+      ]
+    },
+    "pressure_plate": {
+      "parts": [
+        {
+          "when": {
+            "powered": "false"
+          },
+          "boxes": [
+            [
+              1,
+              0,
+              1,
+              15,
+              1,
+              15
+            ]
+          ]
+        },
+        {
+          "when": {
+            "powered": "true"
+          },
+          "boxes": [
+            [
+              1,
+              0,
+              1,
+              15,
+              0.5,
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    "pressure_plate_weighted": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              1,
+              0,
+              1,
+              15,
+              1,
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    "rail": {
+      "parts": [
+        {
+          "when": {
+            "shape": "north_south"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "east_west"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "south_east"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "south_west"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "north_west"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "north_east"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "ascending_east"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "ascending_west"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "ascending_north"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ]
+          ]
+        },
+        {
+          "when": {
+            "shape": "ascending_south"
+          },
+          "boxes": [
+            [
+              0,
+              0,
+              0,
+              16,
+              8,
+              16
+            ]
+          ]
+        }
+      ]
+    },
+    "flower_pot": {
+      "parts": [
+        {
+          "boxes": [
+            [
+              5,
+              0,
+              5,
+              11,
+              6,
+              11
+            ]
+          ]
+        }
+      ]
+    },
+    "cross": {
+      "cross": true,
+      "parts": [
+        {
+          "boxes": [
+            [
+              2,
+              0,
+              2,
+              14,
+              12,
+              14
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "blocks": [
+    {
+      "match": [
+        "minecraft:light_weighted_pressure_plate",
+        "minecraft:heavy_weighted_pressure_plate"
+      ],
+      "shape": "pressure_plate_weighted"
+    },
+    {
+      "match": "#minecraft:pressure_plates",
+      "shape": "pressure_plate"
+    },
+    {
+      "match": "#minecraft:stairs",
+      "shape": "stairs"
+    },
+    {
+      "match": "#minecraft:slabs",
+      "shape": "slab"
+    },
+    {
+      "match": "#minecraft:fences",
+      "shape": "fence"
+    },
+    {
+      "match": "#minecraft:walls",
+      "shape": "wall"
+    },
+    {
+      "match": [
+        "minecraft:black_stained_glass_pane",
+        "minecraft:blue_stained_glass_pane",
+        "minecraft:brown_stained_glass_pane",
+        "minecraft:copper_bars",
+        "minecraft:cyan_stained_glass_pane",
+        "minecraft:exposed_copper_bars",
+        "minecraft:glass_pane",
+        "minecraft:gray_stained_glass_pane",
+        "minecraft:green_stained_glass_pane",
+        "minecraft:iron_bars",
+        "minecraft:light_blue_stained_glass_pane",
+        "minecraft:light_gray_stained_glass_pane",
+        "minecraft:lime_stained_glass_pane",
+        "minecraft:magenta_stained_glass_pane",
+        "minecraft:orange_stained_glass_pane",
+        "minecraft:oxidized_copper_bars",
+        "minecraft:pink_stained_glass_pane",
+        "minecraft:purple_stained_glass_pane",
+        "minecraft:red_stained_glass_pane",
+        "minecraft:waxed_copper_bars",
+        "minecraft:waxed_exposed_copper_bars",
+        "minecraft:waxed_oxidized_copper_bars",
+        "minecraft:waxed_weathered_copper_bars",
+        "minecraft:weathered_copper_bars",
+        "minecraft:white_stained_glass_pane",
+        "minecraft:yellow_stained_glass_pane"
+      ],
+      "shape": "pane"
+    },
+    {
+      "match": "#minecraft:doors",
+      "shape": "door"
+    },
+    {
+      "match": "#minecraft:trapdoors",
+      "shape": "trapdoor"
+    },
+    {
+      "match": "#minecraft:wool_carpets",
+      "shape": "carpet"
+    },
+    {
+      "match": "minecraft:snow",
+      "shape": "snow"
+    },
+    {
+      "match": [
+        "minecraft:copper_torch",
+        "minecraft:redstone_torch",
+        "minecraft:soul_torch",
+        "minecraft:torch"
+      ],
+      "shape": "torch"
+    },
+    {
+      "match": [
+        "minecraft:copper_wall_torch",
+        "minecraft:redstone_wall_torch",
+        "minecraft:soul_wall_torch",
+        "minecraft:wall_torch"
+      ],
+      "shape": "wall_torch"
+    },
+    {
+      "match": "#minecraft:lanterns",
+      "shape": "lantern"
+    },
+    {
+      "match": "#minecraft:chains",
+      "shape": "chain"
+    },
+    {
+      "match": "minecraft:ladder",
+      "shape": "ladder"
+    },
+    {
+      "match": [
+        "#minecraft:beds",
+        "minecraft:straw_bed"
+      ],
+      "shape": "bed"
+    },
+    {
+      "match": [
+        "minecraft:chest",
+        "minecraft:trapped_chest",
+        "#minecraft:copper_chests"
+      ],
+      "shape": "chest"
+    },
+    {
+      "match": "minecraft:ender_chest",
+      "shape": "ender_chest"
+    },
+    {
+      "match": "#minecraft:buttons",
+      "shape": "button"
+    },
+    {
+      "match": "minecraft:lever",
+      "shape": "lever"
+    },
+    {
+      "match": "#minecraft:rails",
+      "shape": "rail"
+    },
+    {
+      "match": "#minecraft:flower_pots",
+      "shape": "flower_pot"
+    },
+    {
+      "match": [
+        "minecraft:acacia_sapling",
+        "minecraft:allium",
+        "minecraft:attached_melon_stem",
+        "minecraft:attached_pumpkin_stem",
+        "minecraft:azure_bluet",
+        "minecraft:beetroots",
+        "minecraft:birch_sapling",
+        "minecraft:blue_orchid",
+        "minecraft:brain_coral",
+        "minecraft:brown_mushroom",
+        "minecraft:bubble_coral",
+        "minecraft:bush",
+        "minecraft:carrots",
+        "minecraft:cherry_sapling",
+        "minecraft:closed_eyeblossom",
+        "minecraft:cornflower",
+        "minecraft:crimson_roots",
+        "minecraft:dandelion",
+        "minecraft:dark_oak_sapling",
+        "minecraft:dead_brain_coral",
+        "minecraft:dead_bubble_coral",
+        "minecraft:dead_bush",
+        "minecraft:dead_fire_coral",
+        "minecraft:dead_horn_coral",
+        "minecraft:dead_tube_coral",
+        "minecraft:fern",
+        "minecraft:fire_coral",
+        "minecraft:firefly_bush",
+        "minecraft:golden_dandelion",
+        "minecraft:hanging_roots",
+        "minecraft:horn_coral",
+        "minecraft:jungle_sapling",
+        "minecraft:large_fern",
+        "minecraft:lilac",
+        "minecraft:lily_of_the_valley",
+        "minecraft:mangrove_propagule",
+        "minecraft:melon_stem",
+        "minecraft:nether_sprouts",
+        "minecraft:oak_sapling",
+        "minecraft:open_eyeblossom",
+        "minecraft:orange_tulip",
+        "minecraft:oxeye_daisy",
+        "minecraft:pale_oak_sapling",
+        "minecraft:peony",
+        "minecraft:pink_tulip",
+        "minecraft:pitcher_crop",
+        "minecraft:pitcher_plant",
+        "minecraft:poplar_sapling",
+        "minecraft:poppy",
+        "minecraft:potatoes",
+        "minecraft:pumpkin_stem",
+        "minecraft:red_mushroom",
+        "minecraft:red_shrub",
+        "minecraft:red_tulip",
+        "minecraft:rose_bush",
+        "minecraft:seagrass",
+        "minecraft:short_dry_grass",
+        "minecraft:short_grass",
+        "minecraft:spruce_sapling",
+        "minecraft:sugar_cane",
+        "minecraft:sunflower",
+        "minecraft:sweet_berry_bush",
+        "minecraft:tall_dry_grass",
+        "minecraft:tall_grass",
+        "minecraft:tall_seagrass",
+        "minecraft:torchflower",
+        "minecraft:torchflower_crop",
+        "minecraft:tube_coral",
+        "minecraft:warped_roots",
+        "minecraft:wheat",
+        "minecraft:white_tulip",
+        "minecraft:wither_rose"
+      ],
+      "shape": "cross"
+    }
+  ]
+}
