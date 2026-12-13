@@ -1,0 +1,53 @@
+{
+  "size": [9, 7, 9],
+  "palette": {
+    "wall": "minecraft:spruce_planks",
+    "floor": "minecraft:oak_planks",
+    "trim": "minecraft:spruce_log[axis=y]",
+    "roof": "minecraft:spruce_stairs",
+    "glass": "minecraft:glass_pane",
+    "light": "minecraft:lantern"
+  },
+  "ops": [
+    { "op": "fill", "from": [0, 0, 0], "to": [8, 0, 8], "block": "@floor", "mode": "solid" },
+    { "op": "fill", "from": [0, 1, 0], "to": [8, 2, 8], "block": "@wall", "mode": "walls" },
+    { "op": "fill", "from": [0, 1, 0], "to": [0, 2, 0], "block": "@trim", "mode": "solid" },
+    { "op": "fill", "from": [8, 1, 0], "to": [8, 2, 0], "block": "@trim", "mode": "solid" },
+    { "op": "fill", "from": [0, 1, 8], "to": [0, 2, 8], "block": "@trim", "mode": "solid" },
+    { "op": "fill", "from": [8, 1, 8], "to": [8, 2, 8], "block": "@trim", "mode": "solid" },
+    {
+      "op": "roof",
+      "region": { "from": [0, 3, 0], "to": [8, 6, 8] },
+      "style": "gable",
+      "stairs": "@roof",
+      "slab": "minecraft:spruce_slab[type=bottom]",
+      "overhang": 0,
+      "axis": "x"
+    },
+    {
+      "op": "place",
+      "feature": "door",
+      "at": [4, 1, 8],
+      "facing": "outward",
+      "block": "minecraft:spruce_door",
+      "params": { "hinge": "left" }
+    },
+    {
+      "op": "place",
+      "feature": "window",
+      "at": [1, 2, 8],
+      "facing": "outward",
+      "block": "@glass",
+      "params": { "width": 2, "height": 1, "sill": "@trim" }
+    },
+    {
+      "op": "place",
+      "feature": "window",
+      "at": [6, 2, 8],
+      "facing": "outward",
+      "block": "@glass",
+      "params": { "width": 2, "height": 1 }
+    },
+    { "op": "place", "feature": "light", "at": [1, 1, 1], "block": "@light", "params": { "mount": "floor" } }
+  ]
+}

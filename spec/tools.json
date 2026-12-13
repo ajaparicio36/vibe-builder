@@ -1,0 +1,1410 @@
+{
+  "$defs": {
+    "Vec3": {
+      "description": "Integer [x, y, z] block coordinate. +x east, +y up, +z south; [0,0,0] is the draft's minimum corner. Each axis 0..63.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        }
+      ],
+      "items": false,
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "Region": {
+      "description": "Inclusive box between two corners. The corners may be given in any order.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Vec3"
+        },
+        "to": {
+          "$ref": "#/$defs/Vec3"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "BlockState": {
+      "description": "A block state in command syntax; the minecraft: namespace is optional. Example: minecraft:oak_stairs[facing=north,half=bottom]. Never guess one: verify with search_blocks or block_info.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+(?:\\[[a-z0-9_]+=[a-z0-9_]+(?:,[a-z0-9_]+=[a-z0-9_]+)*\\])?$"
+    },
+    "BlockRef": {
+      "description": "A BlockState, or a palette role written @<role> (for example @wall). Standard roles: wall, trim, roof, floor, accent, glass, light.",
+      "type": "string",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BlockState"
+        },
+        {
+          "type": "string",
+          "pattern": "^@[a-z_]{1,32}$"
+        }
+      ]
+    },
+    "Facing": {
+      "type": "string",
+      "enum": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ],
+      "description": "Horizontal direction. North is -z, east is +x, south is +z, west is -x."
+    },
+    "PlaceFacing": {
+      "type": "string",
+      "enum": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "outward",
+        "inward"
+      ],
+      "description": "A horizontal direction, or outward/inward relative to the draft's centre (outward faces away from it)."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$",
+      "description": "Lowercase name: letters a-z, digits, underscore or hyphen, 1..64 characters."
+    },
+    "Op": {
+      "description": "One draft-changing op for apply_ops: the fields of the named tool without draft, plus op set to that tool's name.",
+      "oneOf": [
+        {
+          "description": "Op form of set_blocks.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "set_blocks"
+            },
+            "entries": {
+              "description": "Blocks to place, in order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63,
+                    "description": "x coordinate in the draft, 0..63."
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63,
+                    "description": "y coordinate in the draft, 0..63."
+                  },
+                  "z": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63,
+                    "description": "z coordinate in the draft, 0..63."
+                  },
+                  "state": {
+                    "$ref": "#/$defs/BlockRef",
+                    "description": "Block state or @role to place."
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 4096
+            }
+          },
+          "required": [
+            "op",
+            "entries"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of fill.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "fill"
+            },
+            "from": {
+              "$ref": "#/$defs/Vec3",
+              "description": "One corner of the box."
+            },
+            "to": {
+              "$ref": "#/$defs/Vec3",
+              "description": "Opposite corner of the box (inclusive)."
+            },
+            "block": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Block state or @role to fill with."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "solid",
+                "hollow",
+                "outline",
+                "walls"
+              ],
+              "description": "How much of the box to fill."
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to",
+            "block",
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of replace.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "replace"
+            },
+            "region": {
+              "$ref": "#/$defs/Region",
+              "description": "Where to replace. Omit for the whole draft."
+            },
+            "from": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Block state or @role to match."
+            },
+            "to": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Block state or @role to put in its place."
+            }
+          },
+          "required": [
+            "op",
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of shape.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "shape"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "line",
+                "cylinder",
+                "sphere",
+                "dome",
+                "arch"
+              ],
+              "description": "Shape to draw."
+            },
+            "block": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Block state or @role to draw with."
+            },
+            "params": {
+              "description": "Kind-specific settings; give only what the kind needs.",
+              "type": "object",
+              "properties": {
+                "from": {
+                  "$ref": "#/$defs/Vec3",
+                  "description": "Start point (line) or one end of the span (arch)."
+                },
+                "to": {
+                  "$ref": "#/$defs/Vec3",
+                  "description": "End point (line) or the other end of the span (arch)."
+                },
+                "center": {
+                  "$ref": "#/$defs/Vec3",
+                  "description": "Centre of a cylinder, sphere or dome (for a dome, the centre of its base)."
+                },
+                "radius": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32,
+                  "description": "Radius in blocks, 1..32."
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64,
+                  "description": "Height in blocks, 1..64."
+                },
+                "axis": {
+                  "type": "string",
+                  "enum": [
+                    "x",
+                    "y",
+                    "z"
+                  ],
+                  "description": "Axis the cylinder runs along. Default y."
+                },
+                "hollow": {
+                  "type": "boolean",
+                  "description": "True for a shell with an empty inside."
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op",
+            "kind",
+            "block",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of roof.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "roof"
+            },
+            "region": {
+              "$ref": "#/$defs/Region",
+              "description": "Volume the roof occupies: the footprint in x/z and the y range from the eaves up to the highest the ridge may reach."
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "gable",
+                "hip",
+                "shed",
+                "flat"
+              ],
+              "description": "Roof shape."
+            },
+            "stairs": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Stair block or @role for the sloped part."
+            },
+            "slab": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Slab block or @role used for ridges, flat parts and odd spans."
+            },
+            "overhang": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "description": "Blocks the roof extends past the region at the eaves, 0..3."
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "x",
+                "z"
+              ],
+              "description": "Axis the ridge runs along (gable and shed). Omit to use the region's longer side."
+            }
+          },
+          "required": [
+            "op",
+            "region",
+            "style",
+            "stairs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of place.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "place"
+            },
+            "feature": {
+              "type": "string",
+              "enum": [
+                "door",
+                "bed",
+                "window",
+                "ladder",
+                "stairs_run",
+                "light"
+              ],
+              "description": "What to place."
+            },
+            "at": {
+              "$ref": "#/$defs/Vec3",
+              "description": "Anchor block. Door: lower half. Bed: foot. Window: bottom-left seen from outside. Ladder and stairs_run: start."
+            },
+            "facing": {
+              "$ref": "#/$defs/PlaceFacing",
+              "description": "Direction the feature faces. Use outward/inward for features in an outer wall."
+            },
+            "block": {
+              "$ref": "#/$defs/BlockRef",
+              "description": "Block to use: the door, bed, window glass or pane, ladder, stairs or light. Defaults: oak door, red bed, @glass, ladder, @roof stairs, @light."
+            },
+            "params": {
+              "description": "Feature-specific settings; give only what the feature needs.",
+              "type": "object",
+              "properties": {
+                "hinge": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right"
+                  ],
+                  "description": "Door hinge side."
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9,
+                  "description": "Window width in blocks, 1..9."
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9,
+                  "description": "Window height in blocks, 1..9."
+                },
+                "sill": {
+                  "$ref": "#/$defs/BlockRef",
+                  "description": "Window sill block or @role."
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64,
+                  "description": "Ladder height or stairs run length in blocks, 1..64."
+                },
+                "mount": {
+                  "type": "string",
+                  "enum": [
+                    "floor",
+                    "wall",
+                    "ceiling"
+                  ],
+                  "description": "Where a light sits."
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op",
+            "feature",
+            "at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of transform.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "transform"
+            },
+            "region": {
+              "$ref": "#/$defs/Region",
+              "description": "Region to transform."
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "copy",
+                "move",
+                "mirror",
+                "rotate"
+              ],
+              "description": "What to do with the region."
+            },
+            "to": {
+              "$ref": "#/$defs/Vec3",
+              "description": "Copy and move: where the region's minimum corner goes."
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "x",
+                "z"
+              ],
+              "description": "Mirror: horizontal axis to flip across."
+            },
+            "turns": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "description": "Rotate: quarter turns clockwise seen from above."
+            }
+          },
+          "required": [
+            "op",
+            "region",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Op form of clear.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "clear"
+            },
+            "region": {
+              "$ref": "#/$defs/Region",
+              "description": "Region to empty."
+            }
+          },
+          "required": [
+            "op",
+            "region"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "search_blocks",
+      "group": "Blocks",
+      "description": "Fuzzy search over block ids and tags; returns matching ids with their properties. Use it before writing any block state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Search text: an id fragment such as 'spruce stairs' or a tag such as 'mineable/axe'."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Maximum number of results, 1..25."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "block_info",
+      "group": "Blocks",
+      "description": "Returns a block's properties with allowed values, its default state and its tags. Use it to confirm a state before placing it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/BlockState",
+            "description": "Block id, optionally with a state, e.g. minecraft:oak_stairs."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "new_draft",
+      "group": "Draft",
+      "description": "Starts an empty draft (max 64x64x64) and sets its palette roles; returns the draft id. Roles let later calls say @wall instead of a full state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/Name",
+            "description": "Name for the draft."
+          },
+          "size": {
+            "description": "Draft size [x, y, z] in blocks, each axis 1..64.",
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "palette": {
+            "description": "Role name (without @) -> concrete block state. Values are states, never roles. Standard roles: wall, trim, roof, floor, accent, glass, light.",
+            "type": "object",
+            "patternProperties": {
+              "^[a-z_]{1,32}$": {
+                "$ref": "#/$defs/BlockState"
+              }
+            },
+            "additionalProperties": false,
+            "maxProperties": 32
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "palette"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_blocks",
+      "group": "Draft",
+      "description": "Places individual blocks, 1..4096 per call; returns a per-entry error list. For anything larger than a few blocks prefer fill, shape or apply_ops.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "entries": {
+            "description": "Blocks to place, in order.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63,
+                  "description": "x coordinate in the draft, 0..63."
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63,
+                  "description": "y coordinate in the draft, 0..63."
+                },
+                "z": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63,
+                  "description": "z coordinate in the draft, 0..63."
+                },
+                "state": {
+                  "$ref": "#/$defs/BlockRef",
+                  "description": "Block state or @role to place."
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "z",
+                "state"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 4096
+          }
+        },
+        "required": [
+          "draft",
+          "entries"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_ops",
+      "group": "Draft",
+      "description": "Runs 1..256 draft-changing ops in order in one call and returns one result per op. Each op is atomic (a failing op changes nothing) and the batch continues past failures. This is the default way to build.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "ops": {
+            "description": "Ops to run in order. Each op has the fields of its tool (without draft) plus op, the tool name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Op"
+            },
+            "minItems": 1,
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "draft",
+          "ops"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fill",
+      "group": "Draft",
+      "description": "Fills the box between two corners with one block or role. Modes: solid fills every block; hollow sets the outer shell and clears the inside to air; outline sets only the outer shell and leaves the inside as is; walls sets the four vertical sides only (no top or bottom).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "from": {
+            "$ref": "#/$defs/Vec3",
+            "description": "One corner of the box."
+          },
+          "to": {
+            "$ref": "#/$defs/Vec3",
+            "description": "Opposite corner of the box (inclusive)."
+          },
+          "block": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Block state or @role to fill with."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "hollow",
+              "outline",
+              "walls"
+            ],
+            "description": "How much of the box to fill."
+          }
+        },
+        "required": [
+          "draft",
+          "from",
+          "to",
+          "block",
+          "mode"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "replace",
+      "group": "Draft",
+      "description": "Swaps every block matching `from` for `to`, inside a region or (when region is omitted) the whole draft. Use it to retheme a build, e.g. @wall to a new material.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "region": {
+            "$ref": "#/$defs/Region",
+            "description": "Where to replace. Omit for the whole draft."
+          },
+          "from": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Block state or @role to match."
+          },
+          "to": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Block state or @role to put in its place."
+          }
+        },
+        "required": [
+          "draft",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "shape",
+      "group": "Draft",
+      "description": "Draws a line, cylinder, sphere, dome or arch. Required params per kind (checked at run time): line needs from and to; cylinder needs center, radius and height; sphere and dome need center and radius; arch needs from, to and height.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "line",
+              "cylinder",
+              "sphere",
+              "dome",
+              "arch"
+            ],
+            "description": "Shape to draw."
+          },
+          "block": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Block state or @role to draw with."
+          },
+          "params": {
+            "description": "Kind-specific settings; give only what the kind needs.",
+            "type": "object",
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/Vec3",
+                "description": "Start point (line) or one end of the span (arch)."
+              },
+              "to": {
+                "$ref": "#/$defs/Vec3",
+                "description": "End point (line) or the other end of the span (arch)."
+              },
+              "center": {
+                "$ref": "#/$defs/Vec3",
+                "description": "Centre of a cylinder, sphere or dome (for a dome, the centre of its base)."
+              },
+              "radius": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "Radius in blocks, 1..32."
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Height in blocks, 1..64."
+              },
+              "axis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "description": "Axis the cylinder runs along. Default y."
+              },
+              "hollow": {
+                "type": "boolean",
+                "description": "True for a shell with an empty inside."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "draft",
+          "kind",
+          "block",
+          "params"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "roof",
+      "group": "Draft",
+      "description": "Builds a roof over a region with stair states computed for you. Use a slab for odd spans so the ridge closes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "region": {
+            "$ref": "#/$defs/Region",
+            "description": "Volume the roof occupies: the footprint in x/z and the y range from the eaves up to the highest the ridge may reach."
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "gable",
+              "hip",
+              "shed",
+              "flat"
+            ],
+            "description": "Roof shape."
+          },
+          "stairs": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Stair block or @role for the sloped part."
+          },
+          "slab": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Slab block or @role used for ridges, flat parts and odd spans."
+          },
+          "overhang": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Blocks the roof extends past the region at the eaves, 0..3."
+          },
+          "axis": {
+            "type": "string",
+            "enum": [
+              "x",
+              "z"
+            ],
+            "description": "Axis the ridge runs along (gable and shed). Omit to use the region's longer side."
+          }
+        },
+        "required": [
+          "draft",
+          "region",
+          "style",
+          "stairs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "place",
+      "group": "Draft",
+      "description": "Places a ready-made feature (door, bed, window, ladder, stairs run or light) with the right facing and halves. For a window, `at` is its bottom-left block seen from outside and it is cut into the existing wall.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "door",
+              "bed",
+              "window",
+              "ladder",
+              "stairs_run",
+              "light"
+            ],
+            "description": "What to place."
+          },
+          "at": {
+            "$ref": "#/$defs/Vec3",
+            "description": "Anchor block. Door: lower half. Bed: foot. Window: bottom-left seen from outside. Ladder and stairs_run: start."
+          },
+          "facing": {
+            "$ref": "#/$defs/PlaceFacing",
+            "description": "Direction the feature faces. Use outward/inward for features in an outer wall."
+          },
+          "block": {
+            "$ref": "#/$defs/BlockRef",
+            "description": "Block to use: the door, bed, window glass or pane, ladder, stairs or light. Defaults: oak door, red bed, @glass, ladder, @roof stairs, @light."
+          },
+          "params": {
+            "description": "Feature-specific settings; give only what the feature needs.",
+            "type": "object",
+            "properties": {
+              "hinge": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "description": "Door hinge side."
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9,
+                "description": "Window width in blocks, 1..9."
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9,
+                "description": "Window height in blocks, 1..9."
+              },
+              "sill": {
+                "$ref": "#/$defs/BlockRef",
+                "description": "Window sill block or @role."
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Ladder height or stairs run length in blocks, 1..64."
+              },
+              "mount": {
+                "type": "string",
+                "enum": [
+                  "floor",
+                  "wall",
+                  "ceiling"
+                ],
+                "description": "Where a light sits."
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "draft",
+          "feature",
+          "at"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "transform",
+      "group": "Draft",
+      "description": "Copies, moves, mirrors or rotates a region, rotating block states with it (a stair still faces the right way). `to` is required for copy and move; mirror needs axis; rotate needs turns.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "region": {
+            "$ref": "#/$defs/Region",
+            "description": "Region to transform."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "copy",
+              "move",
+              "mirror",
+              "rotate"
+            ],
+            "description": "What to do with the region."
+          },
+          "to": {
+            "$ref": "#/$defs/Vec3",
+            "description": "Copy and move: where the region's minimum corner goes."
+          },
+          "axis": {
+            "type": "string",
+            "enum": [
+              "x",
+              "z"
+            ],
+            "description": "Mirror: horizontal axis to flip across."
+          },
+          "turns": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "description": "Rotate: quarter turns clockwise seen from above."
+          }
+        },
+        "required": [
+          "draft",
+          "region",
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "clear",
+      "group": "Draft",
+      "description": "Sets every block in a region to air.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "region": {
+            "$ref": "#/$defs/Region",
+            "description": "Region to empty."
+          }
+        },
+        "required": [
+          "draft",
+          "region"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "stats",
+      "group": "Inspect",
+      "description": "Returns the draft's bounding box, block counts and air ratio. Cheap: use it instead of a render to check progress.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "slice",
+      "group": "Inspect",
+      "description": "Returns an ASCII grid of one layer of the draft with a legend. Use it to check walls, openings and interiors without a render.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "axis": {
+            "type": "string",
+            "enum": [
+              "x",
+              "y",
+              "z"
+            ],
+            "description": "Axis the slice is perpendicular to."
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63,
+            "description": "Layer index along that axis, 0..63."
+          }
+        },
+        "required": [
+          "draft",
+          "axis",
+          "index"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lint",
+      "group": "Inspect",
+      "description": "Reports invalid states, floating or unsupported blocks and detached parts. Run it before submit_for_review.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diff",
+      "group": "Inspect",
+      "description": "Lists what changed since a checkpoint.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "checkpoint": {
+            "$ref": "#/$defs/Name",
+            "description": "Name of an earlier checkpoint."
+          }
+        },
+        "required": [
+          "draft",
+          "checkpoint"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "render",
+      "group": "See",
+      "description": "Returns a PNG of the draft. Views: iso_ne, iso_nw, iso_se, iso_sw, top, front, side, cutaway (hides everything above cutY) and layer (one level, seen from above, set layerY). Renders are costly: prefer stats, slice and lint between review rounds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "iso_ne",
+              "iso_nw",
+              "iso_se",
+              "iso_sw",
+              "top",
+              "front",
+              "side",
+              "cutaway",
+              "layer"
+            ],
+            "description": "Camera view."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 1536,
+            "description": "Image width and height in pixels, 256..1536. Default 768."
+          },
+          "cutY": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63,
+            "description": "cutaway: blocks above this y are hidden."
+          },
+          "layerY": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63,
+            "description": "layer: the y level to show."
+          },
+          "grid": {
+            "type": "boolean",
+            "description": "Draw grid ticks every 4 blocks."
+          },
+          "labels": {
+            "type": "boolean",
+            "description": "Label the N, E, S and W faces."
+          }
+        },
+        "required": [
+          "draft",
+          "view"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "checkpoint",
+      "group": "History",
+      "description": "Saves the current draft under a name so you can revert or diff against it later.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "name": {
+            "$ref": "#/$defs/Name",
+            "description": "Checkpoint name."
+          }
+        },
+        "required": [
+          "draft",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revert",
+      "group": "History",
+      "description": "Restores the draft to a named checkpoint, discarding later changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "name": {
+            "$ref": "#/$defs/Name",
+            "description": "Name of an existing checkpoint."
+          }
+        },
+        "required": [
+          "draft",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "submit_for_review",
+      "group": "Finish",
+      "description": "Runs lint, renders the review views and returns them with the critic rubric so you can grade the build and list fixes. Finalize needs one of these after your last edit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "brief": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "The user's original request, so the review can judge the build against it."
+          }
+        },
+        "required": [
+          "draft",
+          "brief"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "finalize",
+      "group": "Finish",
+      "description": "Auto-shapes the blocks, runs the final lint, writes <name>.schem and returns its path and a materials list. Fails on lint errors or if there was no review since the last edit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "name": {
+            "$ref": "#/$defs/Name",
+            "description": "Name for the schematic file."
+          }
+        },
+        "required": [
+          "draft",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_to_minecraft",
+      "group": "Finish",
+      "description": "Copies a finalized schematic into the player's schematics/vibe/ folder. With several registered game instances and none given, it returns the list so you can ask the user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/Name",
+            "description": "Name of a finalized schematic."
+          },
+          "instance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Game instance to export to, as listed by an earlier call."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "load_schematic",
+      "group": "Load",
+      "description": "Opens an existing schematic as a new draft for a remix and returns the draft id. The name is any name list_schematics returns.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^(?!\\.)(?!.*\\.\\.)[^/\\\\\\u0000-\\u001f]+$",
+            "description": "Schematic name as list_schematics returns it, e.g. Castle Final. No /, \\ or .. and no leading dot."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_schematics",
+      "group": "Load",
+      "description": "Lists the schematics in the working folder and the game folder with their sizes and dates.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
