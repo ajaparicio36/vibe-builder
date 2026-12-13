@@ -4,3 +4,12 @@ node_modules/
 .claude/worktrees/
 .claude/settings.local.json
 .claude/skills/
+
+# build output
+dist/
+.vibe/
+schematics/
+.cache/
+mod/build/
+mod/.gradle/
+mod/run/

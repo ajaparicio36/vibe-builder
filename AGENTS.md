@@ -70,4 +70,9 @@ One glossary for the whole product: `CONTEXT.md`. Decisions: `docs/adr/`. Use th
 
 ## Code rules
 
-Add your house rules here (language, lint, types, components, design skills). One line per rule, with its reason.
+- TypeScript: no `any`; use `unknown` plus type guards at boundaries (tool inputs and loaded files are untrusted).
+- TypeScript: explicit return types, `const` over `let`, no unused declarations, `satisfies` for typed literals (ESLint enforces the first three).
+- Prefer discriminated unions and utility or mapped types where they make a model safer; no advanced types where a plain one is exact.
+- Block states are always validated against `spec/blocks-26.4.json`; never hard-code states the registry does not list.
+- The mod has no AI, network or API-key code; it only reads `.schem` files.
+- Coordinates are schematic-local: origin at the minimum corner, y up, `.schem` ordering.

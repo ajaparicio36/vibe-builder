@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "vibebuilder",
+	"version": "${version}",
+	"name": "Vibe Builder",
+	"description": "Build .schem schematics in game: hologram, materials screen, creative paste.",
+	"authors": [
+		"AJ Aparicio"
+	],
+	"contact": {
+		"sources": "https://github.com/ajaparicio36/vibe-builder"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"dev.vibebuilder.VibeBuilder"
+		],
+		"client": [
+			"dev.vibebuilder.client.VibeBuilderClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
