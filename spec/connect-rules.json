@@ -379,14 +379,14 @@
         "minecraft:waxed_weathered_lightning_rod",
         "minecraft:weathered_lightning_rod"
       ],
-      "notes": "RedstoneWireBlock side is none, side or up. up when the block above is not a redstone conductor, the neighbour can hold wire on top (trapdoor or sturdy top) and a connectable block sits above the neighbour; up renders as side if the neighbour face is not sturdy. side when shouldConnectTo(neighbour, direction), or the neighbour is not a conductor and a connectable block sits below it. shouldConnectTo is true for redstone_wire and for isSignalSource blocks (connectsTo list) with a non-null direction; overrides: observer only on its facing, repeater/comparator only on their facing axis. Wire with no connections renders as a cross (all four sides). canSurvive: isFaceSturdy(up) on the block below, or hopper."
+      "notes": "RedstoneWireBlock side is none, side or up. up when the block above is not a redstone conductor, the neighbour can hold wire on top (trapdoor or sturdy top) and a connectable block sits above the neighbour; up renders as side if the neighbour face is not sturdy. side when shouldConnectTo(neighbour, direction), or the neighbour is not a conductor and a connectable block sits below it. shouldConnectTo is true for redstone_wire and for isSignalSource blocks (connectsTo list) with a non-null direction; overrides: observer only on its facing, repeater only on its facing axis (comparator uses the default rule). Wire with no connections renders as a cross (all four sides). canSurvive: isFaceSturdy(up) on the block below, or hopper."
     },
     {
       "kind": "leaves",
       "match": [
         "#minecraft:leaves"
       ],
-      "notes": "LeavesBlock: distance 1..7 to the nearest log via #logs (persistent=true pins distance). Leaves override getBlockSupportShape to empty, so they are never sturdy and are listed in solidExceptions for fence/pane/wall connections."
+      "notes": "LeavesBlock: placed leaves get persistent=true so they never decay (distance is recomputed by vanilla and is irrelevant when persistent). Leaves override getBlockSupportShape to empty, so they are never sturdy and are listed in solidExceptions for fence/pane/wall connections."
     }
   ]
 }

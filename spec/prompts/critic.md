@@ -6,7 +6,7 @@ Judge Massing first. If Massing fails, say so and stop refining the other criter
 
 ## Rubric
 
-Score each criterion pass or fail with one line of evidence.
+Decide each criterion pass or fail from the renders and lint.
 
 1. **Massing.** Footprint and height match the brief. Proportions read as the requested building type (a tower is taller than wide, a barn is long and low, a cottage is not a box).
 2. **Roof.** The roof closes with no gaps or see-through holes, has an overhang past the walls, and every stair faces the correct way (ridge stairs meet, eaves face outward).
