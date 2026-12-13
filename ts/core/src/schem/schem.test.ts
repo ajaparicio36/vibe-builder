@@ -256,6 +256,33 @@ describe("v2 and block entities", () => {
     expect(again.draft.blockEntities.get("1,0,0")?.data.value["Items"]).toBeDefined();
   });
 
+  test("a hand-typed v3 file with an unknown block and an entity: unknown -> air, entity kept on re-write", () => {
+    const file = gzip(
+      root("", [
+        tComp("Schematic", [
+          tInt("Version", 3),
+          tInt("DataVersion", DV),
+          tShort("Width", 2),
+          tShort("Height", 1),
+          tShort("Length", 1),
+          tComp("Blocks", [
+            tComp("Palette", [tInt("minecraft:chest", 0), tInt("mod:widget", 1)]),
+            tBytes("Data", [0, 1]),
+            tListOfComp("BlockEntities", [
+              [tInts("Pos", [0, 0, 0]), tStr("Id", "minecraft:chest"), tComp("Data", [tEmptyList("Items")])],
+            ]),
+          ]),
+        ]),
+      ]),
+    );
+    const r = readOk(file);
+    expect(getBlock(r.draft, [0, 0, 0]).id).toBe("minecraft:chest");
+    expect(getBlock(r.draft, [1, 0, 0]).id).toBe("minecraft:air");
+    expect(r.warnings.some((w) => w.includes("mod:widget"))).toBe(true);
+    const again = readOk(write(r.draft).bytes);
+    expect(again.draft.blockEntities.get("0,0,0")?.data.value["Items"]).toBeDefined();
+  });
+
   test("a v3 entity with no Data reads as an empty compound", () => {
     const file = root("", [
       tComp("Schematic", [
