@@ -1,0 +1,16 @@
+{
+  "wall-and-door": {
+    "minecraft:stone_bricks": 33,
+    "minecraft:oak_door": 1
+  },
+  "small-cabin": {
+    "minecraft:oak_planks": 81,
+    "minecraft:spruce_planks": 80,
+    "minecraft:spruce_stairs": 72,
+    "minecraft:spruce_log": 10,
+    "minecraft:spruce_slab": 9,
+    "minecraft:glass_pane": 4,
+    "minecraft:lantern": 1,
+    "minecraft:spruce_door": 1
+  }
+}
