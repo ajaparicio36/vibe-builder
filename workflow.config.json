@@ -1,0 +1,22 @@
+{
+  "name": "Vibe Builder",
+  "owner": "ajaparicio36",
+  "hub": "vibe-builder",
+  "ticketKey": "VB",
+  "repos": {
+    "kb": "vibe-builder"
+  },
+  "agents": [
+    "claude"
+  ],
+  "mode": "orchestrated",
+  "models": {
+    "claude": {
+      "lead": "opus",
+      "researcher": "haiku",
+      "redteam": "fable",
+      "rescue": "fable",
+      "worker": "sonnet"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+node_modules/
+.orchestrator/
+.codegraph/
+.claude/worktrees/
+.claude/settings.local.json
+.claude/skills/
