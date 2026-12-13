@@ -183,6 +183,7 @@ export function autoShape(d: Draft, reg: Registry, rules: ConnectRules = loadCon
   const coversPost = (above: BlockState): boolean =>
     sturdy(above, "down") ||
     kindOf(above.id) === "leaves" ||
+    kindOf(above.id) === "wall" ||
     kindOf(above.id) === "fence" ||
     kindOf(above.id) === "pane";
 
@@ -204,8 +205,8 @@ export function autoShape(d: Draft, reg: Registry, rules: ConnectRules = loadCon
     ) {
       up = true;
     } else if (
-      (tall("north") && tall("south") && none("east") && none("west")) ||
-      (tall("east") && tall("west") && none("north") && none("south"))
+      (tall("north") && tall("south")) ||
+      (tall("east") && tall("west"))
     ) {
       up = false;
     } else up = postOverride(above.id) || coversPost(above);

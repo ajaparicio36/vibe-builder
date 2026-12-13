@@ -172,6 +172,29 @@ describe("wall", () => {
     expect(at(d, [4, 0, 4], "up", "north")).toEqual({ up: "true", north: "none" });
   });
 
+  test("a full cross under a block has no post; a low run under a perpendicular wall does", () => {
+    const d = mk();
+    for (const p of [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, 0, 0], [1, 0, 2]] as const) put(d, p, "cobblestone_wall");
+    put(d, [1, 1, 1], "stone");
+    shape(d);
+    expect(at(d, [1, 0, 1], "north", "east", "south", "west", "up")).toEqual({
+      north: "tall",
+      east: "tall",
+      south: "tall",
+      west: "tall",
+      up: "false",
+    });
+  });
+
+  test("a wall above covers the post of a run beneath it", () => {
+    const d = mk();
+    for (const x of [0, 1, 2]) put(d, [x, 0, 1], "cobblestone_wall");
+    for (const z of [0, 1, 2]) put(d, [1, 1, z], "cobblestone_wall");
+    shape(d);
+    expect(at(d, [1, 1, 1], "up")).toEqual({ up: "false" });
+    expect(at(d, [1, 0, 1], "up", "east", "north")).toEqual({ up: "true", east: "low", north: "none" });
+  });
+
   test("3-high column: up propagates from the top down and is stable", () => {
     const d = mk();
     for (const x of [0, 1, 2]) for (const y of [0, 1]) put(d, [x, y, 1], "cobblestone_wall[up=false]");
