@@ -4,6 +4,7 @@ import { buildBlockItems, loadOverrides } from "./items.ts";
 import { checkJava, pickJava, runDataGenerator } from "./java.ts";
 import { stableStringify } from "./json.ts";
 import { ensureJar, fetchVersionInfo } from "./mojang.ts";
+import { AssetReader, buildPalette, loadPaletteData } from "./palette.ts";
 import { cacheDir, SPEC_DIR } from "./paths.ts";
 import {
   buildBlocksFile,
@@ -41,10 +42,15 @@ const inner = innerServerJar(cache, version);
 const reports = readReports(cache);
 const blockIds = new Set(reports.blockKeys);
 
-// Steps below each write whole spec files; the palette step (T2) is added here.
 const types = readBlockTypes(java, cache, version, path.resolve(import.meta.dirname, "../java/BlockClasses.java"));
 const tags = readBlockTags(inner, blockIds);
-writeSpec(`blocks-${version}.json`, buildBlocksFile(version, readDataVersion(inner), reports, types, tags));
+const blocksFile = buildBlocksFile(version, readDataVersion(inner), reports, types, tags);
+writeSpec(`blocks-${version}.json`, blocksFile);
 
 const overrides = loadOverrides(path.resolve(import.meta.dirname, "item-overrides.json"));
 writeSpec("block-items.json", buildBlockItems(reports.blockKeys, reports.itemIds, overrides));
+
+writeSpec(
+  `palette-${version}.json`,
+  buildPalette(version, blocksFile.blocks, new AssetReader(path.join(cache, "client.jar")), loadPaletteData()),
+);
