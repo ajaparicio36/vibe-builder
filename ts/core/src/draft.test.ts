@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import {
+  LOAD_MAX_SIZE,
   MAX_SIZE,
   checkpoint,
   checkpointDraft,
   cloneDraft,
   createDraft,
   deserializeDraft,
+  draftFromGrid,
   forEachCell,
   getBlock,
   getKey,
@@ -21,6 +23,7 @@ import {
 } from "./draft.js";
 import { gridHash } from "./hash.js";
 import { loadRegistry } from "./registry.js";
+import { nbt } from "./schem/nbt.js";
 import { parseState } from "./state.js";
 import { fail, ok, type BlockState, type Vec3 } from "./types.js";
 
@@ -227,5 +230,58 @@ describe("transact", () => {
     expect(r.ok).toBe(false);
     expect(gridHash(d, reg)).toBe(before);
     expect(d.table.keys).toEqual(["minecraft:air"]);
+  });
+});
+
+describe("loaded drafts and block entities", () => {
+  const chest = { block: "minecraft:chest", id: "minecraft:chest", data: nbt.compound({ Lock: nbt.string("k") }) };
+
+  test("createDraft takes a larger maxSize; deserialize accepts up to LOAD_MAX_SIZE", () => {
+    expect(createDraft("d", "n", [LOAD_MAX_SIZE, 1, 1], {}, reg).ok).toBe(false);
+    expect(createDraft("d", "n", [LOAD_MAX_SIZE, 1, 1], {}, reg, LOAD_MAX_SIZE).ok).toBe(true);
+    const r = createDraft("d", "n", [LOAD_MAX_SIZE + 1, 1, 1], {}, reg, LOAD_MAX_SIZE);
+    expect(!r.ok && r.error.code).toBe("too_large");
+  });
+
+  test("draftFromGrid interns states and rejects a mismatched grid", () => {
+    const d = draftFromGrid("i", "n", [2, 1, 1], [st("stone"), st("glass")], Uint16Array.of(1, 0), new Map(), reg);
+    if (!d.ok) throw new Error(d.error.message);
+    expect(getKey(d.value, [0, 0, 0])).toBe("minecraft:glass");
+    expect(getKey(d.value, [1, 0, 0])).toBe("minecraft:stone");
+    expect(d.value.blockEntities.size).toBe(0);
+    expect(draftFromGrid("i", "n", [2, 1, 1], [st("stone")], Uint16Array.of(0), new Map(), reg).ok).toBe(false);
+  });
+
+  test("blockEntities default empty, round trip, and are omitted from JSON when empty", () => {
+    const d = mk();
+    expect(d.blockEntities.size).toBe(0);
+    expect("blockEntities" in serializeDraft(d)).toBe(false);
+    const loaded = { ...d, blockEntities: new Map([["1,0,2", chest]]) };
+    const json = JSON.parse(JSON.stringify(serializeDraft(loaded))) as unknown;
+    const back = deserializeDraft(json, reg);
+    if (!back.ok) throw new Error(back.error.message);
+    expect(back.value.blockEntities.get("1,0,2")).toEqual(chest);
+  });
+
+  test("deserialize rejects bad blockEntities", () => {
+    const base = JSON.parse(JSON.stringify(serializeDraft(mk()))) as Record<string, unknown>;
+    for (const bad of [5, "!!!", "AAAA", Buffer.from("not nbt").toString("base64")]) {
+      expect(deserializeDraft({ ...base, blockEntities: bad }, reg).ok).toBe(false);
+    }
+    const out = { ...mk(), blockEntities: new Map([["9,9,9", chest]]) };
+    expect(deserializeDraft(JSON.parse(JSON.stringify(serializeDraft(out))), reg).ok).toBe(false);
+  });
+
+  test("clone, checkpoint and transact keep the same blockEntities", () => {
+    const d = { ...mk(), blockEntities: new Map([["0,0,0", chest]]) };
+    expect(cloneDraft(d).blockEntities).toBe(d.blockEntities);
+    checkpoint(d, "a");
+    const cp = checkpointDraft(d, "a");
+    expect(cp.ok && cp.value.blockEntities).toBe(d.blockEntities);
+    transact(d, (w) => {
+      setBlock(w, [0, 0, 0], st("stone"));
+      return ok({ changed: 1, warnings: [] });
+    });
+    expect(d.blockEntities.get("0,0,0")).toBe(chest);
   });
 });
