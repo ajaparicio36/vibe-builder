@@ -15,4 +15,4 @@ Format of `<name>.ops.json`:
 | Fixture | What it is |
 | --- | --- |
 | `wall-and-door.ops.json` | 7x5x1 stone brick wall with an oak door in the middle |
-| `small-cabin.ops.json` | 9x7x9 spruce cabin: floor, 2-high walls with log corners, gable roof (ridge along x, slab ridge for the odd 9-block span), door and two windows on the south wall, one lantern |
+| `small-cabin.ops.json` | 9x8x9 spruce cabin: floor, 2-high walls with log corners, gable roof (ridge along x, slab ridge for the odd 9-block span), door and two windows on the south wall, one lantern |
