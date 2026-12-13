@@ -7,6 +7,8 @@ import {
   createRaster,
   drawLine,
   drawText,
+  GLYPH_H,
+  GLYPH_W,
   encodePng,
   fillPolygon,
   shade,
@@ -56,31 +58,36 @@ function drawGrid(r: Raster, proj: Projection, [W, , L]: V3): void {
   for (let x = 0; x <= W; x++) line([x, 0, 0], [x, 0, L]);
 }
 
-/** Draw `text` centred beside the world point `p`, pushed out along world direction `n` (and kept in the image). */
-function drawBeside(r: Raster, proj: Projection, p: V3, n: V3, text: string, scale: number): void {
+type Rect = readonly [left: number, top: number, right: number, bottom: number];
+
+/**
+ * Draw `text` centred beside the world point `p`, pushed out along world direction `n` (and kept in the image).
+ * Skips the label when it would overlap one already in `taken` (compass letters are drawn first, so they win).
+ */
+function drawBeside(r: Raster, proj: Projection, p: V3, n: V3, text: string, scale: number, taken: Rect[]): void {
   const [sx, sy] = proj.project(...p);
   const [tx, ty] = proj.project(p[0] + n[0], p[1] + n[1], p[2] + n[2]);
   const len = Math.hypot(tx - sx, ty - sy);
   if (len === 0) return; // direction lies along the view axis
   const [dx, dy] = [(tx - sx) / len, (ty - sy) / len];
-  const w = text.length * 4 * scale - scale;
-  const h = 5 * scale;
+  const w = text.length * (GLYPH_W + 1) * scale - scale;
+  const h = GLYPH_H * scale;
   const off = (w / 2) * Math.abs(dx) + (h / 2) * Math.abs(dy) + 2;
   const left = Math.round(sx + dx * off - w / 2);
   const top = Math.round(sy + dy * off - h / 2);
-  drawText(
-    r,
-    Math.min(Math.max(left, 0), r.width - w),
-    Math.min(Math.max(top, 0), r.height - h),
-    text,
-    LABEL_COLOR,
-    scale,
-  );
+  const x = Math.min(Math.max(left, 0), r.width - w);
+  const y = Math.min(Math.max(top, 0), r.height - h);
+  const gap = 2 * scale;
+  const rect: Rect = [x - gap, y - gap, x + w + gap, y + h + gap];
+  if (taken.some((t) => rect[0] < t[2] && t[0] < rect[2] && rect[1] < t[3] && t[1] < rect[3])) return;
+  taken.push(rect);
+  drawText(r, x, y, text, LABEL_COLOR, scale);
 }
 
 function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number): void {
   const scale = size >= 512 ? 2 : 1;
   const visible = proj.visibleFaces;
+  const taken: Rect[] = [];
   // Compass letters sit beside the footprint edge midpoints: near edges at the ground, far edges on top.
   const sides = [
     ["N", "north", [W / 2, 0, 0], [0, 0, -1]],
@@ -90,10 +97,10 @@ function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number): v
   ] as const;
   for (const [text, face, p, n] of sides) {
     const at: V3 = visible.includes(face) || proj.view === "top" || proj.view === "layer" ? p : [p[0], H, p[2]];
-    drawBeside(r, proj, at, n, text, scale);
+    drawBeside(r, proj, at, n, text, scale, taken);
   }
 
-  // Axis ticks every 4 blocks along the near bottom edges (elevations: bottom and one side edge).
+  // Axis ticks every 4 blocks from 0 along the near bottom edges (elevations: bottom and one side edge).
   const xSign = Math.sign(proj.depth(1, 0, 0) - proj.depth(0, 0, 0)) || 1;
   const zSign = Math.sign(proj.depth(0, 0, 1) - proj.depth(0, 0, 0)) || 1;
   const xNear = xSign > 0 ? W : 0;
@@ -102,7 +109,8 @@ function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number): v
   const zOut: V3 = [0, 0, zSign];
   const down: V3 = [0, -1, 0];
   const ticks = (axis: "x" | "y" | "z", max: number, at: (k: number) => V3, out: V3): void => {
-    for (let k = 4; k <= max; k += 4) drawBeside(r, proj, at(k), out, `${axis}${k}`, scale);
+    // Label the centre of cell k (not the k grid line), so "x4" names the block column x=4.
+    for (let k = 0; k < max; k += 4) drawBeside(r, proj, at(k + 0.5), out, `${axis}${k}`, scale, taken);
   };
   switch (proj.view) {
     case "front":

@@ -84,17 +84,17 @@ describe("raster", () => {
   });
 
   it("draws font glyph pixels and skips unknown chars", () => {
-    const r = createRaster(8, 8, BG);
+    const r = createRaster(12, 12, BG);
     drawText(r, 0, 0, "7", W);
-    expect([0, 1, 2].map((x) => px(r, x, 0))).toEqual([255, 255, 255]);
-    expect(px(r, 2, 4)).toBe(255);
-    expect(px(r, 0, 4)).toBe(0);
-    const s = createRaster(8, 8, BG);
+    expect([0, 1, 2, 3, 4].map((x) => px(r, x, 0))).toEqual([255, 255, 255, 255, 255]);
+    expect(px(r, 1, 6)).toBe(255);
+    expect(px(r, 0, 6)).toBe(0);
+    const s = createRaster(12, 12, BG);
     drawText(s, 0, 0, "?7", W);
     expect(count(s)).toBe(count(r));
-    const big = createRaster(8, 8, BG);
+    const big = createRaster(12, 12, BG);
     drawText(big, 0, 0, "7", W, 2);
-    expect(px(big, 5, 1)).toBe(255);
+    expect(px(big, 9, 1)).toBe(255);
   });
 
   it("encodePng round-trips and is deterministic", () => {
