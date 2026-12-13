@@ -18,3 +18,4 @@ export * from "./autoshape.js";
 export * from "./lint.js";
 export * from "./inspect.js";
 export * from "./data/falling-types.js";
+export * from "./render/index.js";
