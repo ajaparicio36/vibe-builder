@@ -752,7 +752,7 @@
           },
           "from": {
             "$ref": "#/$defs/BlockRef",
-            "description": "Block state or @role to match."
+            "description": "What to match: @role or a bare id matches every state of that block; a state with [props] matches cells whose listed properties are equal."
           },
           "to": {
             "$ref": "#/$defs/BlockRef",
@@ -809,7 +809,7 @@
               },
               "center": {
                 "$ref": "#/$defs/Vec3",
-                "description": "Centre of a cylinder, sphere or dome (for a dome, the centre of its base)."
+                "description": "Cylinder and dome: centre of the base. Sphere: centre."
               },
               "radius": {
                 "type": "integer",
@@ -834,7 +834,7 @@
               },
               "hollow": {
                 "type": "boolean",
-                "description": "True for a shell with an empty inside."
+                "description": "Cylinder, sphere, dome: only a 1-block shell."
               }
             },
             "required": [],
@@ -865,7 +865,7 @@
           },
           "region": {
             "$ref": "#/$defs/Region",
-            "description": "Volume the roof occupies: the footprint in x/z and the y range from the eaves up to the highest the ridge may reach."
+            "description": "Volume the roof occupies: the footprint in x/z and the y range from the eaves (min y) up to the highest the ridge may reach (max y). A ridge that needs more height is an error naming the y it needs."
           },
           "style": {
             "type": "string",
@@ -889,7 +889,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "description": "Blocks the roof extends past the region at the eaves, 0..3."
+            "description": "Blocks the roof extends past the region on every side, 0..3 (default 0). Eave rows step down one per block; cells outside the draft are skipped with a warning."
           },
           "axis": {
             "type": "string",
@@ -956,7 +956,7 @@
                   "left",
                   "right"
                 ],
-                "description": "Door hinge side."
+                "description": "Door hinge side as seen from outside (looking at the door from the side it faces)."
               },
               "width": {
                 "type": "integer",
@@ -972,7 +972,7 @@
               },
               "sill": {
                 "$ref": "#/$defs/BlockRef",
-                "description": "Window sill block or @role."
+                "description": "Window: block for a sill row in the wall directly under the window."
               },
               "length": {
                 "type": "integer",
@@ -1039,7 +1039,7 @@
               "x",
               "z"
             ],
-            "description": "Mirror: horizontal axis to flip across."
+            "description": "Mirror: the axis whose coordinate is reversed (x swaps east and west, z swaps north and south)."
           },
           "turns": {
             "type": "integer",
