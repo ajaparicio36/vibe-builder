@@ -22,3 +22,7 @@ Status: early development. Nothing is released yet.
 ## Contributing
 
 Work is tracked as GitHub issues in this repo. Branches are `<type>/VB-<n>-<slug>`. With Claude Code, run `node kit/install.mjs` once after cloning, then start a session at the repo root and use `/ticket new` and `/dev`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
