@@ -3,3 +3,4 @@
 *.bat text eol=crlf
 *.jar binary
 gradlew text eol=lf
+*.schem binary
