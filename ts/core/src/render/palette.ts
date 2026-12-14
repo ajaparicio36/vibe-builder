@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { specPath } from "../spec-path.js";
 
 export type Rgb = readonly [number, number, number];
 export interface PaletteEntry {
@@ -47,11 +47,11 @@ function parsePalette(raw: unknown, file: string): Palette {
 const cache = new Map<string, Palette>();
 
 export function loadPalette(version = "26.4"): Palette {
-  const hit = cache.get(version);
-  if (hit) return hit;
   if (!/^[0-9a-z.]+$/.test(version)) throw new Error(`bad palette version: ${version}`);
-  const file = fileURLToPath(new URL(`../../../../spec/palette-${version}.json`, import.meta.url));
+  const file = specPath(`palette-${version}.json`);
+  const hit = cache.get(file);
+  if (hit) return hit;
   const palette = parsePalette(JSON.parse(readFileSync(file, "utf8")) as unknown, file);
-  cache.set(version, palette);
+  cache.set(file, palette);
   return palette;
 }

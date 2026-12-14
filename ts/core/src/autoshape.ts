@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { getBlock, setBlock, type Draft } from "./draft.js";
 import type { Registry } from "./registry.js";
+import { specPath } from "./spec-path.js";
 import { facingVector, oppositeFacing, rotateFacing } from "./rotate.js";
 import { withProps } from "./state.js";
 import type { BlockState, Facing, OpResult } from "./types.js";
@@ -66,13 +66,14 @@ function parseRules(raw: unknown): ConnectRules {
   };
 }
 
-let rulesCache: ConnectRules | undefined;
+let rulesCache: { file: string; rules: ConnectRules } | undefined;
 
 export function loadConnectRules(): ConnectRules {
-  if (rulesCache) return rulesCache;
-  const file = fileURLToPath(new URL("../../../spec/connect-rules.json", import.meta.url));
-  rulesCache = parseRules(JSON.parse(readFileSync(file, "utf8")) as unknown);
-  return rulesCache;
+  const file = specPath("connect-rules.json");
+  if (rulesCache?.file === file) return rulesCache.rules;
+  const rules = parseRules(JSON.parse(readFileSync(file, "utf8")) as unknown);
+  rulesCache = { file, rules };
+  return rules;
 }
 
 type Matcher = (id: string) => boolean;
