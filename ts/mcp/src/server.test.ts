@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { gridHash, loadRegistry, readSchem } from "@vibe-builder/core";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultCtx, type ExportCtx } from "./export.js";
+import type { ExportCtx, FileStat } from "./export.js";
 import { createServer } from "./server.js";
 
 const tmp = mkdtempSync(join(tmpdir(), "vb-mcp-server-"));
@@ -26,6 +26,23 @@ interface Env {
   game: string;
 }
 
+/** Real fs, temp home, empty env: nothing leaks from the host. */
+function fsCtx(home: string): ExportCtx {
+  return {
+    home,
+    env: {},
+    platform: process.platform,
+    wsl: false,
+    exists: (p) => existsSync(p),
+    readFile: (p) => readFileSync(p, "utf8"),
+    listDir: (p) => readdirSync(p),
+    stat: (p): FileStat | undefined => {
+      const s = statSync(p, { throwIfNoEntry: false });
+      return s === undefined ? undefined : { size: s.size, mtimeMs: s.mtimeMs, isFile: s.isFile(), isDir: s.isDirectory() };
+    },
+  };
+}
+
 /** Real temp dirs; one registered game instance; `env: {}` so nothing leaks from the host. */
 function mkEnv(): { work: string; game: string; exportCtx: ExportCtx } {
   const root = mkdtempSync(join(tmp, "e-"));
@@ -35,7 +52,7 @@ function mkEnv(): { work: string; game: string; exportCtx: ExportCtx } {
   mkdirSync(game, { recursive: true });
   mkdirSync(join(home, ".vibe-builder"), { recursive: true });
   writeFileSync(join(home, ".vibe-builder", "instances.json"), JSON.stringify({ instances: [{ path: game }] }));
-  return { work, game, exportCtx: { ...defaultCtx(), home, env: {}, wsl: false } };
+  return { work, game, exportCtx: fsCtx(home) };
 }
 
 async function connect(e: { work: string; exportCtx: ExportCtx }): Promise<Client> {
