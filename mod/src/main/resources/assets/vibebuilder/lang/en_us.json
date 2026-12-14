@@ -25,5 +25,17 @@
 	"vibebuilder.toast.new_schematic": "New schematic: %s",
 	"vibebuilder.toast.use_hint": "Press %s to use it",
 	"vibebuilder.watch.none": "No new schematic",
-	"vibebuilder.load.failed": "Could not load schematic: %s"
+	"vibebuilder.load.failed": "Could not load schematic: %s",
+	"key.vibebuilder.open_materials": "Open materials list",
+	"vibebuilder.materials.none": "No active schematic: lock a hologram first",
+	"vibebuilder.materials.title": "%s: %s of %s placed",
+	"vibebuilder.materials.scanning": "Scanning...",
+	"vibebuilder.materials.done": "Nothing left to place",
+	"vibebuilder.materials.unobtainable": "Cannot be gathered: %s",
+	"vibebuilder.materials.needed": "Needed %s",
+	"vibebuilder.materials.placed": "Placed %s",
+	"vibebuilder.materials.carried": "Carried %s",
+	"vibebuilder.materials.missing": "Still missing %s",
+	"vibebuilder.toast.build_complete": "Build complete: %s",
+	"vibebuilder.toast.build_complete_body": "Every block is in place"
 }

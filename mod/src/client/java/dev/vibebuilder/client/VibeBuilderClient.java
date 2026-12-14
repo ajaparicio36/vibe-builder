@@ -6,6 +6,7 @@ import dev.vibebuilder.client.library.FolderWatcher;
 import dev.vibebuilder.client.library.Library;
 import dev.vibebuilder.client.library.PlacementControls;
 import dev.vibebuilder.client.library.SchematicLoads;
+import dev.vibebuilder.client.materials.Materials;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.library.Instances;
 import java.nio.file.Files;
@@ -31,6 +32,7 @@ public class VibeBuilderClient implements ClientModInitializer {
 		VibeCommands.register();
 		FolderWatcher.start();
 		HologramRenderer.register();
+		Materials.register();
 		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((mc, level) -> onLevel(mc, level));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> PlacementStore.flush());
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {

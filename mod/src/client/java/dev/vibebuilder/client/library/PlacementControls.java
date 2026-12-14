@@ -40,7 +40,8 @@ public final class PlacementControls {
 
 	private PlacementControls() {}
 
-	private static KeyMapping key(String name, int code) {
+	/** Registers a mapping under the shared Vibe Builder category; other client features use this too. */
+	public static KeyMapping key(String name, int code) {
 		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.vibebuilder." + name, code, CATEGORY));
 	}
 
