@@ -1,0 +1,341 @@
+import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import path from "node:path";
+import {
+  MAX_SIZE,
+  VERSION,
+  autoShape,
+  cloneDraft,
+  lint,
+  materials,
+  materialsMarkdown,
+  readSchem,
+  render,
+  specPath,
+  writeSchem,
+  type View,
+} from "@vibe-builder/core";
+import {
+  exportSchematic,
+  findInstances,
+  pickInstance,
+  type ExportCtx,
+  type Instance,
+} from "./export.js";
+import { atomicWrite, isDeviceName, NAME_RE, sanitizeName } from "./files.js";
+import {
+  capWarnings,
+  errorOutput,
+  textOutput,
+  withDraft,
+  type Content,
+  type Ctx,
+  type Handler,
+  type ToolName,
+  type ToolOutput,
+} from "./handlers.js";
+
+export type FinishCtx = Ctx & { exportCtx: ExportCtx };
+
+const MAX_ROUNDS = 6;
+const REVIEW_VIEWS = ["iso_se", "iso_nw", "front", "top"] as const satisfies readonly View[];
+const REVIEW_SIZE = 768;
+const MAX_LOAD_BYTES = 32 * 1024 * 1024;
+const MAX_LISTED = 200;
+const FILE_RE = /^[A-Za-z0-9 _.()-]{1,64}$/;
+const SAFE_WARNING_RE = /^[a-z0-9_.-]+:[a-z0-9_./-]+(\[[a-z0-9_=,.-]*\])?$/;
+
+function str(args: Record<string, unknown>, key: string): string {
+  const v = args[key];
+  return typeof v === "string" ? v : "";
+}
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+const fail = (code: "bad_params" | "not_found" | "too_large", message: string): ToolOutput =>
+  errorOutput({ code, message });
+
+const exportCtx = (ctx: Ctx): ExportCtx => (ctx as FinishCtx).exportCtx;
+
+const pathLib = (x: ExportCtx): typeof path.posix => (x.platform === "win32" ? path.win32 : path.posix);
+
+function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  return withDraft(args, ctx, (entry) => {
+    if (entry.rounds >= MAX_ROUNDS) {
+      return fail(
+        "bad_params",
+        `review cap reached (${MAX_ROUNDS} rounds): finalize the best state and report what still fails`,
+      );
+    }
+    autoShape(entry.draft, ctx.reg); // saved with the commit below, but this is not an edit
+    const report = lint(entry.draft, ctx.reg);
+    const round = entry.rounds + 1;
+    const files: { path: string; png: Uint8Array }[] = [];
+    for (const view of REVIEW_VIEWS) {
+      const r = render(entry.draft, ctx.reg, { view, size: REVIEW_SIZE });
+      if (!r.ok) return errorOutput(r.error);
+      files.push({ path: path.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-r${round}-${view}.png`), png: r.value.png });
+    }
+    for (const f of files) {
+      const w = atomicWrite(f.path, f.png);
+      if (!w.ok) return errorOutput(w.error);
+    }
+    let critic: string;
+    try {
+      critic = readFileSync(specPath("prompts/critic.md"), "utf8");
+    } catch (e) {
+      return fail("not_found", `cannot read prompts/critic.md: ${errMsg(e)}`);
+    }
+    entry.rounds = round;
+    entry.reviewSeq = entry.editSeq;
+    const warning = ctx.store.save(entry);
+    const images: Content[] = files.map((f) => ({
+      type: "image",
+      data: Buffer.from(f.png).toString("base64"),
+      mimeType: "image/png",
+    }));
+    const { errors, warnings, issues } = report;
+    const head = textOutput({ round, maxRounds: MAX_ROUNDS, lint: { errors, warnings, issues: issues.slice(0, 50) } });
+    const notes = [
+      `Review images:\n${files.map((f) => f.path).join("\n")}`,
+      `Brief:\n${str(args, "brief")}`,
+      `Critic prompt:\n${critic}`,
+      warning,
+    ]
+      .filter((s) => s !== undefined)
+      .join("\n\n");
+    return { content: [...head.content, { type: "text", text: notes }, ...images] };
+  });
+}
+
+function finalize(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  const name = str(args, "name");
+  if (!NAME_RE.test(name) || isDeviceName(name)) return fail("bad_params", `invalid schematic name "${name}"`);
+  return withDraft(args, ctx, (entry) => {
+    if (!(entry.rounds >= MAX_ROUNDS || entry.reviewSeq === entry.editSeq)) {
+      return fail("bad_params", "call submit_for_review after your last edit");
+    }
+    const clone = cloneDraft(entry.draft);
+    autoShape(clone, ctx.reg);
+    const report = lint(clone, ctx.reg);
+    if (report.errors > 0) {
+      const lines = report.issues.filter((i) => i.severity === "error").map((i) => `${i.rule}: ${i.message}`);
+      return fail("bad_params", `lint found ${report.errors} errors; fix them and submit_for_review again:\n${lines.slice(0, 50).join("\n")}`);
+    }
+    const bytes = writeSchem(clone, ctx.reg, { name, date: Date.now(), generator: `vibe-builder ${VERSION}` });
+    if (!bytes.ok) return errorOutput(bytes.error);
+    const dir = path.join(ctx.work, "schematics");
+    const file = path.join(dir, `${name}.schem`);
+    const w = atomicWrite(file, bytes.value.bytes);
+    if (!w.ok) return errorOutput(w.error);
+    const markdown = materialsMarkdown(materials(clone, ctx.reg), name);
+    const md = atomicWrite(path.join(dir, `${name}.materials.md`), markdown);
+    entry.draft = clone;
+    const notes = [ctx.store.save(entry), md.ok ? undefined : `warning: materials list not written: ${md.error.message}`];
+    return textOutput({ path: file, materials: markdown, warnings: capWarnings(bytes.value.warnings) }, ...notes);
+  });
+}
+
+function exportToMinecraft(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  const name = str(args, "name");
+  if (!NAME_RE.test(name) || isDeviceName(name)) return fail("bad_params", `invalid schematic name "${name}"`);
+  const src = path.join(ctx.work, "schematics", `${name}.schem`);
+  if (!existsSync(src)) return fail("not_found", `no finalized schematic "${name}": finalize first`);
+  const x = exportCtx(ctx);
+  const found = findInstances(x);
+  if (!found.ok) return errorOutput(found.error);
+  const instance = typeof args["instance"] === "string" ? args["instance"] : undefined;
+  const picked = pickInstance(found.value, instance);
+  if (!picked.ok) return errorOutput(picked.error);
+  if ("choose" in picked.value) {
+    return textOutput({
+      choose: picked.value.choose.map(({ id, path: p, minecraftVersion }) => ({ id, path: p, minecraftVersion })),
+    });
+  }
+  const r = exportSchematic(src, name, picked.value, x, ctx.reg.dataVersion);
+  return r.ok ? textOutput({ path: r.value.path, warnings: capWarnings(r.value.warnings) }) : errorOutput(r.error);
+}
+
+interface Listed {
+  name: string;
+  bytes: number;
+  modified: string;
+  instance?: string;
+}
+
+interface Scan {
+  listed: Listed[];
+  skipped: number;
+  truncated: boolean;
+}
+
+function scan(
+  names: string[],
+  stat: (n: string) => { size: number; mtimeMs: number; isFile: boolean } | undefined,
+  label: (base: string) => Pick<Listed, "name" | "instance">,
+  seen: Set<string>,
+): Scan {
+  const out: Scan = { listed: [], skipped: 0, truncated: false };
+  for (const n of [...names].sort()) {
+    if (!n.endsWith(".schem")) continue;
+    if (!FILE_RE.test(n)) {
+      out.skipped++;
+      continue;
+    }
+    const s = stat(n);
+    if (s?.isFile !== true) continue;
+    const l = label(n.slice(0, -".schem".length));
+    if (seen.has(l.name)) continue;
+    if (out.listed.length >= MAX_LISTED) {
+      out.truncated = true;
+      break;
+    }
+    seen.add(l.name);
+    out.listed.push({ ...l, bytes: s.size, modified: new Date(s.mtimeMs).toISOString() });
+  }
+  return out;
+}
+
+function tryList(x: ExportCtx, dir: string): string[] {
+  try {
+    return x.listDir(dir);
+  } catch {
+    return [];
+  }
+}
+
+function listSchematics(_args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  const dir = path.join(ctx.work, "schematics");
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    // no schematics folder yet
+  }
+  const working = scan(
+    names,
+    (n) => {
+      try {
+        const s = statSync(path.join(dir, n));
+        return { size: s.size, mtimeMs: s.mtimeMs, isFile: s.isFile() };
+      } catch {
+        return undefined;
+      }
+    },
+    (base) => ({ name: base }),
+    new Set(),
+  );
+  const x = exportCtx(ctx);
+  const found = findInstances(x);
+  const game: Listed[] = [];
+  let skipped = working.skipped;
+  let truncated = working.truncated;
+  if (found.ok) {
+    const p = pathLib(x);
+    for (const inst of found.value) {
+      const seen = new Set<string>();
+      for (const sub of [p.join(inst.path, "schematics", "vibe"), p.join(inst.path, "schematics")]) {
+        const s = scan(
+          tryList(x, sub),
+          (n) => x.stat(p.join(sub, n)),
+          (base) => ({ name: `${inst.id}:${base}`, instance: inst.id }),
+          seen,
+        );
+        game.push(...s.listed);
+        skipped += s.skipped;
+        truncated ||= s.truncated;
+      }
+    }
+  }
+  game.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const extra = {
+    ...(skipped > 0 ? { skipped: `${skipped} .schem files with unsupported names are not listed` } : {}),
+    ...(truncated ? { truncated: `at most ${MAX_LISTED} files are listed per folder` } : {}),
+  };
+  return textOutput({ working: working.listed, game, ...extra });
+}
+
+/** Resolves `name` to the file to read: a working-folder file or one inside a known instance. */
+function resolveSource(name: string, ctx: Ctx): { files: string[] } | ToolOutput {
+  const colon = name.indexOf(":");
+  if (colon < 0) {
+    if (!FILE_RE.test(name) || isDeviceName(name)) return fail("bad_params", `invalid schematic name "${name}"`);
+    return { files: [path.join(ctx.work, "schematics", `${name}.schem`)] };
+  }
+  const x = exportCtx(ctx);
+  const found = findInstances(x);
+  const insts: Instance[] = found.ok ? found.value : [];
+  const inst = insts.find((i) => name.startsWith(`${i.id}:`));
+  if (inst === undefined) {
+    return fail("not_found", `unknown schematic "${name}": use a name from list_schematics`);
+  }
+  const base = name.slice(inst.id.length + 1);
+  if (!FILE_RE.test(base) || isDeviceName(base)) return fail("bad_params", `invalid schematic name "${name}"`);
+  const p = pathLib(x);
+  return {
+    files: [p.join(inst.path, "schematics", "vibe", `${base}.schem`), p.join(inst.path, "schematics", `${base}.schem`)],
+  };
+}
+
+function loadSchematic(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  const name = str(args, "name");
+  const src = resolveSource(name, ctx);
+  if (!("files" in src)) return src;
+  let bytes: Uint8Array | undefined;
+  for (const f of src.files) {
+    let s: ReturnType<typeof statSync> | undefined;
+    try {
+      s = statSync(f);
+    } catch {
+      continue;
+    }
+    if (!s.isFile()) continue;
+    if (s.size > MAX_LOAD_BYTES) return fail("too_large", `${name} is larger than ${MAX_LOAD_BYTES / 1024 / 1024} MiB`);
+    try {
+      bytes = readFileSync(f);
+    } catch (e) {
+      return fail("not_found", `cannot read ${name}: ${errMsg(e)}`);
+    }
+    break;
+  }
+  if (bytes === undefined) return fail("not_found", `no schematic "${name}": use a name from list_schematics`);
+
+  const base = sanitizeName(name.slice(name.indexOf(":") + 1));
+  const id = ctx.store.allocateId(base);
+  if (!id.ok) return errorOutput(id.error);
+  const release = (): void => {
+    try {
+      unlinkSync(path.join(ctx.work, ".vibe", "drafts", `${id.value}.json`));
+    } catch {
+      // an empty reservation file only burns an id
+    }
+  };
+  const r = readSchem(bytes, ctx.reg, id.value, base);
+  if (!r.ok) {
+    release();
+    return errorOutput(r.error);
+  }
+  const { draft, warnings } = r.value;
+  if (draft.size.some((n) => n > MAX_SIZE)) {
+    release();
+    return fail("too_large", `remix supports up to ${MAX_SIZE} per side; this schematic is ${draft.size.join("x")}`);
+  }
+  const added = ctx.store.add(draft);
+  if (!added.ok) return errorOutput(added.error);
+  const safe = warnings.filter((w) => w.length <= 128 && SAFE_WARNING_RE.test(w));
+  const hidden = warnings.length - safe.length;
+  const shown = capWarnings(hidden > 0 ? [...safe, `and ${hidden} more unreadable states`] : safe);
+  return textOutput({ draft: id.value, size: draft.size, warnings: shown });
+}
+
+export const finishHandlers: Pick<
+  Record<ToolName, Handler>,
+  "submit_for_review" | "finalize" | "export_to_minecraft" | "list_schematics" | "load_schematic"
+> = {
+  submit_for_review: submitForReview,
+  finalize,
+  export_to_minecraft: exportToMinecraft,
+  list_schematics: listSchematics,
+  load_schematic: loadSchematic,
+};
