@@ -5,3 +5,4 @@
 gradlew text eol=lf
 *.schem binary
 plugin/server/** -diff linguist-generated=true
+plugin/server/** -merge
