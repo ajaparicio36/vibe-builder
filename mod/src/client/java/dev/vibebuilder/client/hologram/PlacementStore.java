@@ -137,6 +137,20 @@ public final class PlacementStore {
 		dirty = true;
 	}
 
+	/** Drops the active entry of this world and dimension (used by {@code /vibe clear}). */
+	public static void forgetActive() {
+		JsonObject dim = dimension(false);
+		String rel = activeFile();
+		if (dim == null || rel == null) {
+			return;
+		}
+		dim.remove("active");
+		if (dim.get("files") instanceof JsonObject files) {
+			files.remove(rel);
+		}
+		dirty = true;
+	}
+
 	/** Writes at most once a second while something changed. */
 	public static void tick() {
 		if (dirty && System.currentTimeMillis() - lastFlush >= FLUSH_INTERVAL_MS) {
