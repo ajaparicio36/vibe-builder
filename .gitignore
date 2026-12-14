@@ -14,3 +14,4 @@ mod/build/
 mod/.gradle/
 mod/run/
 mod/logs/
+evals/out/
