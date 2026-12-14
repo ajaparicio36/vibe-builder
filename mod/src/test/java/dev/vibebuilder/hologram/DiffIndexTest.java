@@ -156,6 +156,89 @@ class DiffIndexTest {
 		assertEquals(full.missing(), d.missing());
 	}
 
+	private static void assertInvariant(DiffIndex d) {
+		int sum = 0;
+		for (int p = 0; p < d.paletteSize(); p++) {
+			sum += d.remaining(p);
+		}
+		assertEquals(d.missing() + d.wrong(), sum);
+	}
+
+	@Test
+	void neededPerPaletteRightAfterConstruction() {
+		BlockState dirt = Blocks.DIRT.defaultBlockState();
+		Schematic s = new Schematic("t", 5, 1, 1, new BlockState[] {AIR, STONE, dirt}, new int[] {1, 2, 1, 0, 1}, 0, Map.of());
+		DiffIndex d = new DiffIndex(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE));
+		assertEquals(3, d.paletteSize());
+		assertEquals(0, d.needed(0)); // air is never needed
+		assertEquals(3, d.needed(1));
+		assertEquals(1, d.needed(2));
+		assertEquals(STONE, d.paletteState(1));
+		for (int p = 0; p < 3; p++) {
+			assertEquals(0, d.remaining(p));
+		}
+		d.startBuild();
+		assertEquals(3, d.needed(1)); // startBuild does not touch it
+		assertInvariant(d);
+	}
+
+	@Test
+	void remainingFollowsTheWorld() {
+		Schematic s = stone(2, 2, 2);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), w);
+		assertEquals(8, d.needed(1));
+		assertEquals(8, d.remaining(1));
+		assertInvariant(d);
+
+		int v = d.version();
+		w.blocks.put(new BlockPos(0, 0, 0), STONE); // correct block: one less to place
+		d.invalidate(new BlockPos(0, 0, 0), w);
+		assertEquals(7, d.remaining(1));
+		assertTrue(d.version() > v);
+		assertInvariant(d);
+
+		v = d.version();
+		w.blocks.put(new BlockPos(1, 0, 0), Blocks.DIRT.defaultBlockState()); // wrong where air was: still to place
+		d.invalidate(new BlockPos(1, 0, 0), w);
+		assertEquals(7, d.remaining(1));
+		assertEquals(1, d.wrong());
+		assertTrue(d.version() > v); // MISSING -> WRONG is a status change
+		assertInvariant(d);
+
+		w.blocks.put(new BlockPos(0, 0, 0), AIR); // break the correct block
+		d.invalidate(new BlockPos(0, 0, 0), w);
+		assertEquals(8, d.remaining(1));
+		assertEquals(8, d.needed(1));
+		assertInvariant(d);
+	}
+
+	@Test
+	void remainingStaysInStepWithBudgetedBuildAndSectionInvalidation() {
+		Schematic s = stone(32, 1, 1);
+		FakeWorld w = new FakeWorld();
+		w.blocks.put(new BlockPos(2, 0, 0), STONE);
+		w.blocks.put(new BlockPos(20, 0, 0), Blocks.DIRT.defaultBlockState());
+		DiffIndex d = new DiffIndex(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE));
+		d.startBuild();
+		while (!d.buildStep(w, 5)) {
+			assertInvariant(d);
+		}
+		assertInvariant(d);
+		assertEquals(31, d.remaining(1));
+		w.blocks.put(new BlockPos(3, 0, 0), STONE);
+		w.blocks.put(new BlockPos(20, 0, 0), STONE);
+		d.invalidateSection(SectionPos.of(0, 0, 0), w);
+		assertEquals(30, d.remaining(1));
+		assertInvariant(d);
+		d.invalidateSection(SectionPos.of(1, 0, 0), w);
+		assertEquals(29, d.remaining(1));
+		assertInvariant(d);
+		d.startBuild(); // a restart zeroes remaining; needed is untouched
+		assertEquals(0, d.remaining(1));
+		assertEquals(32, d.needed(1));
+	}
+
 	@Test
 	void layerFilterUsesSchematicLocalY() {
 		Schematic s = stone(2, 3, 2);
