@@ -1,0 +1,211 @@
+package dev.vibebuilder.client.hologram;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import dev.vibebuilder.client.library.Library;
+import dev.vibebuilder.VibeBuilder;
+import dev.vibebuilder.hologram.HologramState;
+import dev.vibebuilder.hologram.HologramState.Mode;
+import dev.vibebuilder.hologram.Placement;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.OptionalInt;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.storage.LevelResource;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Remembers locked placements per world and dimension in {@code <configDir>/vibebuilder/placements.json}:
+ * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer}}}}}}.
+ * CLIENT THREAD ONLY. The file is untrusted input: anything of the wrong shape is ignored.
+ */
+public final class PlacementStore {
+	/** A restored placement; the schematic's size comes from the freshly loaded file, not from here. */
+	public record Saved(BlockPos origin, Rotation rotation, Mirror mirror, boolean locked, OptionalInt layer) {}
+
+	private static final long FLUSH_INTERVAL_MS = 1000;
+
+	private static @Nullable JsonObject root;
+	private static @Nullable String worldKey;
+	private static String dimension = "";
+	private static boolean dirty;
+	private static long lastFlush;
+
+	private PlacementStore() {}
+
+	private static Path path() {
+		return FabricLoader.getInstance().getConfigDir().resolve("vibebuilder").resolve("placements.json");
+	}
+
+	/** Called on every level change: flushes the old world, then caches the key of the new one. */
+	public static void switchLevel(Minecraft mc, @Nullable ClientLevel level) {
+		flush();
+		worldKey = level == null ? null : worldKey(mc);
+		dimension = level == null ? "" : level.dimension().identifier().toString();
+	}
+
+	private static @Nullable String worldKey(Minecraft mc) {
+		MinecraftServer server = mc.getSingleplayerServer();
+		if (server != null) {
+			Path name = server.getWorldPath(LevelResource.ROOT).normalize().getFileName();
+			return name == null ? null : name.toString();
+		}
+		ServerData data = mc.getCurrentServer();
+		return data == null ? null : "server:" + data.ip;
+	}
+
+	public static @Nullable String activeFile() {
+		JsonObject dim = dimension(false);
+		if (dim == null || !(dim.get("active") instanceof JsonPrimitive p) || !p.isString()) {
+			return null;
+		}
+		return p.getAsString();
+	}
+
+	public static @Nullable Saved saved(String rel) {
+		JsonObject dim = dimension(false);
+		if (dim == null || !(dim.get("files") instanceof JsonObject files) || !(files.get(rel) instanceof JsonObject e)) {
+			return null;
+		}
+		if (!(e.get("origin") instanceof JsonArray o) || o.size() != 3) {
+			return null;
+		}
+		try {
+			BlockPos origin = new BlockPos(o.get(0).getAsInt(), o.get(1).getAsInt(), o.get(2).getAsInt());
+			Rotation rotation = Rotation.NONE;
+			for (Rotation r : Rotation.values()) {
+				if (e.get("rotation") instanceof JsonPrimitive p && r.name().equals(p.getAsString())) {
+					rotation = r;
+				}
+			}
+			Mirror mirror = Mirror.NONE;
+			for (Mirror m : Mirror.values()) {
+				if (e.get("mirror") instanceof JsonPrimitive p && m.name().equals(p.getAsString())) {
+					mirror = m;
+				}
+			}
+			boolean locked = e.get("locked") instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
+			OptionalInt layer = e.get("layer") instanceof JsonPrimitive p && p.isNumber()
+				? OptionalInt.of(p.getAsInt()) : OptionalInt.empty();
+			return new Saved(origin, rotation, mirror, locked, layer);
+		} catch (RuntimeException ex) {
+			return null;
+		}
+	}
+
+	/** Records the active locked placement; a no-op unless the hologram is LOCKED (PLACING is never saved). */
+	public static void remember() {
+		Placement p = HologramState.placement();
+		Path file = HologramState.file();
+		if (worldKey == null || p == null || file == null || HologramState.mode() != Mode.LOCKED) {
+			return;
+		}
+		String rel = Library.relative(file);
+		JsonObject dim = dimension(true);
+		if (dim == null) {
+			return;
+		}
+		dim.addProperty("active", rel);
+		JsonObject files = child(dim, "files");
+		JsonObject e = new JsonObject();
+		JsonArray o = new JsonArray();
+		o.add(p.origin().getX());
+		o.add(p.origin().getY());
+		o.add(p.origin().getZ());
+		e.add("origin", o);
+		e.addProperty("rotation", p.rotation().name());
+		e.addProperty("mirror", p.mirror().name());
+		e.addProperty("locked", true);
+		if (HologramState.layer().isPresent()) {
+			e.addProperty("layer", HologramState.layer().getAsInt());
+		}
+		files.add(rel, e);
+		dirty = true;
+	}
+
+	/** Writes at most once a second while something changed. */
+	public static void tick() {
+		if (dirty && System.currentTimeMillis() - lastFlush >= FLUSH_INTERVAL_MS) {
+			flush();
+		}
+	}
+
+	public static void flush() {
+		if (!dirty || root == null) {
+			return;
+		}
+		dirty = false;
+		lastFlush = System.currentTimeMillis();
+		Path target = path();
+		Path tmp = target.resolveSibling("placements.json.tmp");
+		try {
+			Files.createDirectories(target.getParent());
+			Files.writeString(tmp, root.toString(), StandardCharsets.UTF_8);
+			try {
+				Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} catch (IOException | RuntimeException e) {
+			VibeBuilder.LOGGER.warn("Could not save {}", target, e);
+		}
+	}
+
+	private static JsonObject root() {
+		JsonObject r = root;
+		if (r != null) {
+			return r;
+		}
+		r = new JsonObject();
+		Path p = path();
+		if (Files.isRegularFile(p)) {
+			try {
+				JsonElement parsed = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8));
+				if (parsed instanceof JsonObject o) {
+					r = o;
+				} else {
+					VibeBuilder.LOGGER.warn("Ignoring {}: not a JSON object", p);
+				}
+			} catch (IOException | RuntimeException e) {
+				VibeBuilder.LOGGER.warn("Ignoring unreadable {}", p, e);
+			}
+		}
+		root = r;
+		return r;
+	}
+
+	private static JsonObject child(JsonObject parent, String key) {
+		if (parent.get(key) instanceof JsonObject o) {
+			return o;
+		}
+		JsonObject o = new JsonObject();
+		parent.add(key, o);
+		return o;
+	}
+
+	private static @Nullable JsonObject dimension(boolean create) {
+		String key = worldKey;
+		if (key == null) {
+			return null;
+		}
+		JsonObject r = root();
+		if (create) {
+			return child(child(r, key), dimension);
+		}
+		return r.get(key) instanceof JsonObject w && w.get(dimension) instanceof JsonObject d ? d : null;
+	}
+}

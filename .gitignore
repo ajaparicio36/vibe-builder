@@ -13,3 +13,4 @@ schematics/
 mod/build/
 mod/.gradle/
 mod/run/
+mod/logs/
