@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { specPath } from "./spec-path.js";
 import { forEachCell } from "./draft.js";
 import type { Draft } from "./draft.js";
 import { isAirKey, keyId } from "./inspect.js";
@@ -12,7 +12,7 @@ export interface MaterialsList {
 
 type ItemMap = Readonly<Record<string, string | null>>;
 
-let itemMap: ItemMap | undefined;
+let itemMap: { file: string; items: ItemMap } | undefined;
 
 function isItemMap(v: unknown): v is ItemMap {
   return (
@@ -23,12 +23,11 @@ function isItemMap(v: unknown): v is ItemMap {
 }
 
 function loadItems(): ItemMap {
-  if (itemMap) return itemMap;
-  const raw: unknown = JSON.parse(
-    readFileSync(fileURLToPath(new URL("../../../spec/block-items.json", import.meta.url)), "utf8"),
-  );
+  const file = specPath("block-items.json");
+  if (itemMap?.file === file) return itemMap.items;
+  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
   if (!isItemMap(raw)) throw new Error("spec/block-items.json: expected an object of string | null");
-  itemMap = raw;
+  itemMap = { file, items: raw };
   return raw;
 }
 

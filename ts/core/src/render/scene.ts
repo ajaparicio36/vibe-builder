@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { specPath } from "../spec-path.js";
 import { forEachCell, type Draft } from "../draft.js";
 import { isAirKey, keyId } from "../inspect.js";
 import type { Registry } from "../registry.js";
@@ -74,13 +74,13 @@ function parseShapes(raw: unknown): Shapes {
   return { rules, shapes };
 }
 
-let shapesCache: Shapes | undefined;
+let shapesCache: { file: string; shapes: Shapes } | undefined;
 export function loadShapes(): Shapes {
-  if (!shapesCache) {
-    const file = fileURLToPath(new URL("../../../../spec/shapes.json", import.meta.url));
-    shapesCache = parseShapes(JSON.parse(readFileSync(file, "utf8")) as unknown);
+  const file = specPath("shapes.json");
+  if (shapesCache?.file !== file) {
+    shapesCache = { file, shapes: parseShapes(JSON.parse(readFileSync(file, "utf8")) as unknown) };
   }
-  return shapesCache;
+  return shapesCache.shapes;
 }
 
 const TURNS: Readonly<Record<string, number>> = { north: 0, east: 1, south: 2, west: 3 };
