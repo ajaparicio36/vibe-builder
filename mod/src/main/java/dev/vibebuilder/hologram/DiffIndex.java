@@ -29,6 +29,14 @@ public final class DiffIndex {
 	private final Placement placement;
 	private final BlockState[] transformed;
 	private final int cellCount;
+	/** Non-IGNORED cells per schematic palette index; fixed at construction. */
+	private final int[] neededByPalette;
+	/**
+	 * MISSING + WRONG cells per palette index, so sum == {@code missing + wrong}.
+	 * shortcut: a partially placed count-like cell (candles 1 of 3, one slab where a double is wanted) still counts
+	 * its full cost; split per-cell progress if the materials screen needs it.
+	 */
+	private final int[] remainingByPalette;
 	private byte[] status;
 	private int cursor;
 	private boolean built;
@@ -45,6 +53,16 @@ public final class DiffIndex {
 			transformed[i] = p.transform(s.palette()[i]);
 		}
 		this.cellCount = s.cells().length;
+		this.neededByPalette = new int[transformed.length];
+		this.remainingByPalette = new int[transformed.length];
+		for (int c : s.cells()) {
+			neededByPalette[c]++;
+		}
+		for (int i = 0; i < transformed.length; i++) {
+			if (transformed[i].isAir()) {
+				neededByPalette[i] = 0;
+			}
+		}
 	}
 
 	/** Allocates the status array (lazily, so a PLACING-only index costs nothing) and resets all counters. */
@@ -55,6 +73,7 @@ public final class DiffIndex {
 		missing = 0;
 		wrong = 0;
 		correct = 0;
+		Arrays.fill(remainingByPalette, 0);
 		version++;
 	}
 
@@ -130,6 +149,25 @@ public final class DiffIndex {
 	/** Non-IGNORED cells built so far (all of them once {@link #built()}). */
 	public int total() {
 		return missing + wrong + correct;
+	}
+
+	public int paletteSize() {
+		return transformed.length;
+	}
+
+	/** Non-air cells whose schematic state is palette entry {@code p}. */
+	public int needed(int p) {
+		return neededByPalette[p];
+	}
+
+	/** Built cells of palette entry {@code p} that are still MISSING or WRONG. */
+	public int remaining(int p) {
+		return remainingByPalette[p];
+	}
+
+	/** The schematic's own palette state (not rotated or mirrored; that never changes the items). */
+	public BlockState paletteState(int p) {
+		return schematic.palette()[p];
 	}
 
 	/** Incremented on every status change; renderers cache against it. */
@@ -246,17 +284,24 @@ public final class DiffIndex {
 
 	private void set(int idx, Matcher.Status st) {
 		int old = status[idx] - 1;
+		int p = schematic.cells()[idx];
 		if (old >= 0) {
-			count(STATUSES[old], -1);
+			count(STATUSES[old], p, -1);
 		}
-		count(st, 1);
+		count(st, p, 1);
 		status[idx] = (byte) (st.ordinal() + 1);
 	}
 
-	private void count(Matcher.Status st, int d) {
+	private void count(Matcher.Status st, int p, int d) {
 		switch (st) {
-			case MISSING -> missing += d;
-			case WRONG -> wrong += d;
+			case MISSING -> {
+				missing += d;
+				remainingByPalette[p] += d;
+			}
+			case WRONG -> {
+				wrong += d;
+				remainingByPalette[p] += d;
+			}
 			case CORRECT -> correct += d;
 			case IGNORED -> { }
 		}
