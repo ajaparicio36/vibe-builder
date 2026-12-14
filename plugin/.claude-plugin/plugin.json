@@ -1,0 +1,9 @@
+{
+  "name": "vibe-builder",
+  "version": "0.1.0",
+  "description": "Build Minecraft schematics with Claude and export them to the Vibe Builder Fabric mod.",
+  "author": { "name": "ajaparicio36" },
+  "repository": "https://github.com/ajaparicio36/vibe-builder",
+  "license": "MIT",
+  "keywords": ["minecraft", "schematic", "mcp", "fabric"]
+}

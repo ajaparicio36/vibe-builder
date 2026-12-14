@@ -7,6 +7,7 @@
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
+    "plugin:build": "pnpm --filter @vibe-builder/mcp build --outdir ../../plugin/server",
     "test": "pnpm -r test"
   },
   "devDependencies": {
