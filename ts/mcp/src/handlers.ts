@@ -4,7 +4,6 @@ import {
   checkpoint,
   cloneDraft,
   diff,
-  formatState,
   lint,
   listCheckpoints,
   parseOp,
@@ -181,7 +180,7 @@ export const handlers: Partial<Record<ToolName, Handler>> = {
     if (!s.ok) return errorOutput(s.error);
     const def = ctx.reg.def(s.value.id);
     if (!def) return errorOutput({ code: "unknown_block", message: `Unknown block ${s.value.id}.` });
-    return textOutput({ id: formatState(s.value, ctx.reg), properties: def.properties, default: def.default, tags: def.tags });
+    return textOutput({ id: s.value.id, properties: def.properties, default: def.default, tags: def.tags });
   },
   new_draft: (args, ctx) => {
     const palette =
