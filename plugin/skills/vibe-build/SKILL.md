@@ -20,7 +20,7 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 
 1. **Brief.** Restate footprint, height, building type and style in one paragraph. If the user gave no size, pick one and say so.
 2. **Plan.** Pick 3 to 6 blocks and give each a role. Look up each block (see the facts above).
-3. **Massing.** `new_draft` with the palette. Place the volume only: floor, walls, roof shape. Use `fill`, `shape` and `roof`, not single blocks. Send many ops in one `apply_ops` call. One batch is one undo step.
+3. **Massing.** `new_draft` with the palette. Place the volume only: floor, walls, roof shape. Use `fill`, `shape` and `roof`, not single blocks. Send many ops in one `apply_ops` call. Each op is all-or-nothing, and a failed op does not stop the rest.
 4. **Check.** Between rounds use `stats`, `slice` and `lint`. Use `diff` to see what changed since a `checkpoint`. Call `render` only through a review round, because renders are costly. Call `checkpoint` before a risky edit and `revert` to undo it.
 5. **Review.** Fix every lint error first. Call `submit_for_review` with the brief text. It returns the round number, the lint summary and four absolute PNG paths.
 6. **Critic.** Launch the `vibe-builder:critic` subagent. Give it only the brief, the four absolute PNG paths and the lint summary from the tool result. Do not pass the build conversation or your own opinion of the build. Its verdict decides pass or fail, not you.
