@@ -76,3 +76,4 @@ One glossary for the whole product: `CONTEXT.md`. Decisions: `docs/adr/`. Use th
 - Block states are always validated against `spec/blocks-26.4.json`; never hard-code states the registry does not list.
 - The mod has no AI, network or API-key code; it only reads `.schem` files.
 - Coordinates are schematic-local: origin at the minimum corner, y up, `.schem` ordering.
+- `plugin/server/` is generated: workers never commit it. The lead runs `pnpm plugin:build` once after the last wave and `pnpm plugin:check` at the gate.

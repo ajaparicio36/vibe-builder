@@ -1,0 +1,12 @@
+[
+  { "id": "cottage", "prompt": "Build a small cozy cottage with a thatched-style roof, a front door and two windows. Do not export." },
+  { "id": "spruce-cabin", "prompt": "Build a cozy spruce cabin, 9 by 9, with a stone chimney. Do not export." },
+  { "id": "watchtower", "prompt": "Build a tall stone watchtower with a wooden lookout platform and a ladder up the inside. Do not export." },
+  { "id": "barn", "prompt": "Build a red barn with a gambrel roof, big double doors and a hayloft window. Do not export." },
+  { "id": "bridge", "prompt": "Build a stone arch bridge, about 20 blocks long, with low railings on both sides. Do not export." },
+  { "id": "market-stall", "prompt": "Build a small market stall with a striped awning, a counter and two crates. Do not export." },
+  { "id": "lighthouse", "prompt": "Build a white lighthouse with a red top, a spiral of windows and a glowing lamp room. Do not export." },
+  { "id": "ruined-chapel", "prompt": "Build a ruined stone chapel with broken walls, a missing roof section and moss on the floor. Do not export." },
+  { "id": "gate", "prompt": "Build a wooden gate in a Japanese torii style, with two tall posts, two crossbeams and a dark red finish. Do not export." },
+  { "id": "remix", "prompt": "Load the schematic named small-cabin and remix it with a dark oak and stone brick palette. Do not export." }
+]
