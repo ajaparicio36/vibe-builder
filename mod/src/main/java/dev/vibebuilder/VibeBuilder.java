@@ -1,5 +1,6 @@
 package dev.vibebuilder;
 
+import dev.vibebuilder.paste.PasteServer;
 import net.fabricmc.api.ModInitializer;
 
 import org.slf4j.Logger;
@@ -12,6 +13,7 @@ public class VibeBuilder implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		PasteServer.register();
 		LOGGER.info("Vibe Builder loaded");
 	}
 }
