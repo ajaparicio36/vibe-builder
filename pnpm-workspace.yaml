@@ -1,3 +1,7 @@
 packages:
   - ts/*
   - tools/gen
+
+# esbuild runs from its platform package; its install script is not needed, so it stays denied.
+allowBuilds:
+  esbuild: false
