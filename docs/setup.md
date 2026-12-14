@@ -1,0 +1,183 @@
+# Setup and usage
+
+Vibe Builder has two parts. The Claude plugin designs a build and writes a `.schem` file. The Fabric mod shows that file in your game and helps you build it. You can use either part alone.
+
+No release exists yet. Both parts run from source today.
+
+## Requirements
+
+| Part | You need |
+|---|---|
+| Plugin | Claude Code, and Node 22 or newer on your `PATH` |
+| Mod | Minecraft Java 26.4, Fabric Loader 0.20.1 or newer, Fabric API 0.169.3+26.4, Java 25 |
+| Building the mod | A JDK 25 or newer |
+
+## Install the Claude plugin
+
+In Claude Code, run:
+
+```
+/plugin marketplace add ajaparicio36/vibe-builder
+/plugin install vibe-builder@vibe-builder
+```
+
+Restart Claude Code. The plugin starts its own MCP server with Node. It needs no API key and makes no network calls.
+
+Run Claude Code in the folder where you want the files to go. See "Where files go" below.
+
+## Build something
+
+Run the skill with a brief:
+
+```
+/vibe-builder:vibe-build a cozy spruce cabin with a stone chimney, 15 by 11
+```
+
+What happens:
+
+1. Claude picks 3 to 6 blocks and gives each a role (wall, trim, roof, floor, accent, glass, light).
+2. Claude creates a draft and builds the shape with fills, shapes and roofs. It checks the result with stats, slices and lint.
+3. Claude submits the draft for review. The server renders four PNGs (two isometric views, a front view and a top view) and returns a lint summary.
+4. A fresh critic subagent sees only your brief, the PNG paths and the lint summary. It does not see how the build was made. It answers `pass` or `fail` with a numbered fix list.
+5. On `fail`, Claude applies the fixes and submits again. A draft gets at most 6 review rounds.
+6. On `pass`, Claude finalizes. This writes the `.schem` file and a materials list. Finalize fails if the lint report has errors or if you edited after the last review.
+
+To change an old build, ask Claude to list your schematics and load one. This starts a new draft from that file with the review rounds reset.
+
+A draft is at most 64 x 64 x 64 blocks.
+
+### Where files go
+
+Paths are relative to the folder where Claude Code runs.
+
+| Path | What |
+|---|---|
+| `schematics/<name>.schem` | The finished build |
+| `schematics/<name>.materials.md` | Block counts for the finished build |
+| `.vibe/drafts/` | Work in progress |
+| `.vibe/reviews/` | The review PNGs |
+
+Add `.vibe/` to your `.gitignore`.
+
+## Export to Minecraft
+
+Ask Claude to export the build. It copies the file to `<game folder>/schematics/vibe/<name>.schem`. The game folder must already exist. Export never creates it.
+
+Claude finds the game folder in this order:
+
+1. `~/.vibe-builder/instances.json`. The mod writes this file each time the game starts. Each entry is one game folder.
+2. The `VIBE_MC_DIR` environment variable. It must be an absolute path to an existing folder.
+3. The default folder for your system:
+
+| System | Default folder |
+|---|---|
+| Windows | `%APPDATA%\.minecraft` |
+| macOS | `~/Library/Application Support/minecraft` |
+| Linux | `~/.minecraft` |
+| WSL | `/mnt/c/Users/<you>/AppData/Roaming/.minecraft` |
+
+If you use several game folders (Prism, MultiMC, profiles), start each one once with the mod installed. Claude then lists them, and you pick one by its id or path.
+
+On WSL, set `VIBE_MC_DIR` to a Windows path such as `C:\Users\<you>\AppData\Roaming\.minecraft`. It is mapped to `/mnt/c/...`. The server also reads the `instances.json` in your Windows profile.
+
+Export warns you in two cases:
+
+- The game is older than the one the file was built for. The mod will refuse the file. Update Minecraft to 26.4.
+- The game folder has no `mods/` folder. Check that you picked the right instance.
+
+You can also copy the `.schem` into `<game folder>/schematics/` by hand.
+
+## Install the mod
+
+No jar is published yet. Build it:
+
+```
+cd mod
+./gradlew build
+```
+
+You need a JDK 25 or newer. The jar is `mod/build/libs/vibe-builder-0.1.0.jar`. Ignore the `-sources` jar.
+
+Copy the jar into your game's `mods/` folder, together with Fabric API. Start the game with a Fabric 26.4 profile.
+
+## Use the mod
+
+The mod only reads `.schem` files. It has no AI and no network code.
+
+### Open a schematic
+
+Press `K` in game, or run `/vibe library`. The library lists every `.schem` under `<game folder>/schematics/`, newest first. Click one to load it. The hologram starts in placing mode and follows your crosshair.
+
+When a new file lands in `schematics/vibe/` while you are in a world, a toast appears. Press `Y` to use it.
+
+### Keys
+
+All keys are in the "Vibe Builder" group in Controls, so you can rebind them. They work only while no screen is open.
+
+| Key | Action |
+|---|---|
+| `K` | Open the schematic library |
+| `Y` | Use the newest new schematic |
+| `Arrow keys` | Nudge the hologram forward, back, left, right (relative to where you face) |
+| `Home` / `End` | Nudge up / down |
+| `R` | Rotate 90 degrees clockwise |
+| `M` | Cycle the mirror: none, left-right, front-back |
+| `Enter` | Lock or unlock the hologram |
+| `Page Up` / `Page Down` | Show one layer higher / lower. Going down past layer 0 shows all layers |
+| `V` (hold) | Show the name of the block that belongs at the spot you look at |
+| `B` | Open or close the materials screen |
+
+Moving, rotating and mirroring work only before you lock. The first nudge, rotation, mirror or lock stops the hologram from following your crosshair. Unlock to move it again.
+
+### Lock and build
+
+Lock the hologram with `Enter`. The mod then compares the world with the schematic. Blocks that are missing show as cyan outlines. Blocks that are wrong show in red. Correct blocks are not drawn. Hold `V` to see which block belongs where you look.
+
+The mod remembers each schematic's position, rotation, mirror, lock and layer, and restores them when you load it again.
+
+### Materials screen
+
+Press `B` while locked. The screen looks like a chest. Each slot is a block type that is still missing, with the count it needs. A green slot means you carry enough. An orange slot means you carry some. Hover a slot to see needed, placed, carried and still missing. Scroll for more rows. Blocks you cannot gather in survival are listed under the grid.
+
+When the last block is in place, a "Build complete" toast appears.
+
+### Creative paste
+
+| Command | What it does |
+|---|---|
+| `/vibe library` | Open the library |
+| `/vibe paste` | Place every block of the locked hologram at once |
+| `/vibe undo` | Undo the last paste |
+| `/vibe clear` | Remove the hologram and forget its placement |
+
+Paste works only when all of this is true:
+
+- You lock the hologram first.
+- You are in creative mode and have command permission. On a single-player world, turn on cheats. On a LAN world, use Open to LAN with Allow Commands.
+- The world runs in your game: single-player, or a LAN world you host. A dedicated server is not supported. Use WorldEdit with the file from `schematics/vibe/` there.
+- The build is at most 256 blocks on each side, fits inside the world height, and sits in loaded chunks.
+- No other paste is running.
+
+Paste runs in batches, with progress on the action bar. Undo keeps one level. A new paste replaces the saved undo. Entities inside the area are not saved for undo. Undo data is lost when you quit the world.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Claude has no `vibe-builder` tools | Check that `node --version` prints 22 or newer. Restart Claude Code. Run `/mcp` and look for `vibe-builder` |
+| `/vibe-builder:vibe-build` does not exist | Run the two `/plugin` commands again, then restart |
+| Export says no instance found | Start the game once with the mod, or set `VIBE_MC_DIR` to your game folder |
+| Export picked the wrong folder | Pass the instance id or path when Claude asks, or set `VIBE_MC_DIR` |
+| The schematic is not in the library | Check that it is in `<game folder>/schematics/` (or `schematics/vibe/`) and ends in `.schem`. Reopen the library with `K`. The footer shows load errors |
+| Library says "No .schem files found" | The folder is empty. Export again, or copy a file in |
+| "Lock a hologram first, then paste" | Press `Enter` on a loaded hologram, then paste |
+| "Paste needs a world running in this game" | You are on a dedicated server. Use WorldEdit with the `.schem` |
+| Paste refused: not creative, or no permission | Switch to creative. Turn on cheats for the world |
+| "Move closer: part of the build area is not loaded" | Walk closer so every chunk of the build is loaded |
+| "Already built, nothing to paste" | The world already matches the schematic |
+| Paste refused: too large or out of bounds | The build is over 256 blocks on a side, or it is above or below the world. Move it with the nudge keys |
+| `B` shows "No active schematic" | Lock a hologram first |
+
+## Privacy
+
+The mod has no network code and no API keys. The plugin runs on your machine and needs no API key. It reads and writes only the working folder and, on export, the game folder.

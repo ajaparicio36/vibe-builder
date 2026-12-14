@@ -1,15 +1,121 @@
 # Vibe Builder
 
-One sentence on what the product is and who uses it. This glossary is shared by every repo in the workspace; agents read it before exploring code and use its words.
+Vibe Builder turns a sentence into a Minecraft build: a Claude plugin designs it and writes a `.schem` file, and a Fabric mod shows it in game and helps you build it. This glossary is shared by every repo in the workspace; agents read it before exploring code and use its words.
 
 Add a term when a conversation settles what a word means. Keep each entry to the definition and the synonyms to avoid. Group terms by area.
 
-## Example area
+## Builds and drafts
 
-**Order**:
-One purchase by one customer, with one or more lines. It is placed once and never edited; a change is a new order that voids the old one.
-_Avoid_: Cart (that is the unplaced draft), transaction
+**Brief**:
+The user's sentence describing what to build, for example "a cozy spruce cabin, 15 by 11". The critic judges the build against it.
+_Avoid_: Prompt, request
 
-**Void**:
-Cancelling an order after it was placed. The order stays, flagged, and drops out of every total.
-_Avoid_: Delete, refund (a refund returns money; a void says the order never counted)
+**Draft**:
+The editable 3D grid of blocks the plugin works on, at most 64 x 64 x 64. A draft lives only until it is finalized or discarded.
+_Avoid_: Project, scene
+
+**Schematic**:
+A finished build saved as a Sponge `.schem` v3 file. The plugin writes it; the mod reads it.
+_Avoid_: Blueprint, structure file
+
+**Draft coordinates**:
+Positions inside a draft or schematic: the origin is the minimum corner, +x is east, +y is up, +z is south. The mod calls the same thing schematic-local.
+_Avoid_: World coordinates (those are where a placed build sits in a world)
+
+**Op**:
+One edit to a draft, such as `set_blocks`, `fill`, `replace`, `shape`, `roof`, `place` or `transform`. Several ops can run in one `apply_ops` call.
+_Avoid_: Command, action
+
+**Palette role**:
+The job a block does in a build: wall, trim, roof, floor, accent, glass or light. A plan picks 3 to 6 blocks and gives each a role.
+_Avoid_: Material (that is the counted list)
+
+**Checkpoint**:
+A saved copy of a draft that `revert` can return to.
+_Avoid_: Snapshot, undo point
+
+**Remix**:
+Loading an existing schematic into a new draft to change it. Review rounds start again from 0.
+_Avoid_: Edit-in-place
+
+## Review
+
+**Review round**:
+One cycle of submit, render and critique. A draft gets at most 6 rounds.
+_Avoid_: Iteration, pass
+
+**Render**:
+A PNG image of a draft. A review makes four: two isometric views, a front view and a top view.
+_Avoid_: Screenshot, preview
+
+**Lint**:
+Automatic checks on a draft. Rules are `gravity`, `unsupported`, `half_block`, `soil`, `loose_fluid` and `detached`. Errors block finalize.
+_Avoid_: Validation
+
+**Critic**:
+A fresh subagent that sees only the brief, the render paths and the lint summary, and answers `pass` or `fail` with a numbered fix list. It never sees how the build was made.
+_Avoid_: Reviewer, self-critique
+
+**Rubric**:
+The seven criteria the critic judges: Massing, Roof, Facade, Depth, Palette, Usable, Clean.
+_Avoid_: Checklist
+
+**Finalize**:
+Writing the schematic and its materials list from a draft that passed review. It fails on lint errors or on any edit after the last review.
+_Avoid_: Save, publish
+
+## Files and export
+
+**Materials list**:
+The count of each block a schematic needs, written next to it as `<name>.materials.md`.
+_Avoid_: Bill of materials, shopping list
+
+**Game folder**:
+A Minecraft instance's data folder, the one that holds `mods/` and `saves/`. Schematics live in its `schematics/` folder.
+_Avoid_: Install folder, profile
+
+**Instance**:
+One game folder the plugin can export to. The mod registers each in `~/.vibe-builder/instances.json`; `VIBE_MC_DIR` or an OS default can also supply one.
+_Avoid_: Profile, launcher entry
+
+**Export**:
+Copying a finished schematic into `<game folder>/schematics/vibe/`.
+_Avoid_: Deploy, install
+
+**Library**:
+The mod's list of `.schem` files under the game folder's `schematics/` folder, opened with `K`.
+_Avoid_: Browser, gallery
+
+## Mod
+
+**Hologram**:
+The overlay that shows a loaded schematic in the world. While placing it is a box outline; once locked it marks only the blocks still missing or wrong.
+_Avoid_: Ghost, preview
+
+**Placing**:
+The hologram mode where you can still move, rotate and mirror it. It follows the crosshair until the first nudge, rotation, mirror or lock.
+_Avoid_: Preview mode
+
+**Lock**:
+Fixing the hologram's position so the mod can compare it with the world. Unlocking returns to placing.
+_Avoid_: Confirm, anchor
+
+**Diff status**:
+The result of comparing one schematic block with the world: `CORRECT`, `MISSING`, `WRONG` or `IGNORED` (air in the schematic).
+_Avoid_: Mismatch
+
+**Layer mode**:
+Showing a single height layer of the hologram, stepped with Page Up and Page Down.
+_Avoid_: Slice (that is a draft query in the plugin)
+
+**Materials screen**:
+The chest-style screen, opened with `B` while locked, that lists the blocks still to place and how many you carry.
+_Avoid_: Inventory, shopping list
+
+**Paste**:
+Placing every block of the locked hologram at once. It works only in creative mode on a world running in your game.
+_Avoid_: Build (the manual way), import
+
+**Paste undo**:
+`/vibe undo`, one level, restoring the blocks the last paste replaced. It is lost when you leave the world.
+_Avoid_: Rollback

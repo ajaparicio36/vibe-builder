@@ -1,0 +1,54 @@
+# Vibe Builder mod
+
+A client-side Fabric mod for Minecraft Java 26.4. It loads Sponge `.schem` files and helps you build them:
+
+- a hologram you can move, rotate, mirror and lock, with wrong blocks marked red
+- a materials screen that shows what is still missing
+- a creative-mode paste with one level of undo
+
+The mod only reads `.schem` files. It has no AI, no network code and no API key.
+
+## Requirements
+
+- Minecraft Java 26.4
+- Fabric Loader 0.20.1 or newer
+- Fabric API 0.169.3+26.4
+- Java 25
+
+## Build
+
+No release exists yet. You need a JDK 25 or newer.
+
+```
+cd mod
+./gradlew build
+```
+
+The jar is `build/libs/vibe-builder-0.1.0.jar`. Copy it to your `mods/` folder with Fabric API. Ignore the `-sources` jar.
+
+## Keys and commands
+
+Keys are in the "Vibe Builder" group in Controls and work while no screen is open.
+
+| Key | Action |
+|---|---|
+| `K` | Open the schematic library |
+| `Y` | Use the newest new schematic |
+| `Arrow keys`, `Home`, `End` | Nudge the hologram |
+| `R` | Rotate clockwise |
+| `M` | Cycle mirror |
+| `Enter` | Lock or unlock |
+| `Page Up`, `Page Down` | Show one layer higher or lower |
+| `V` (hold) | Show the block that belongs where you look |
+| `B` | Open the materials screen |
+
+| Command | Action |
+|---|---|
+| `/vibe library` | Open the library |
+| `/vibe paste` | Paste the locked hologram (creative, local world) |
+| `/vibe undo` | Undo the last paste |
+| `/vibe clear` | Remove the hologram |
+
+The mod lists `.schem` files under `<game folder>/schematics/` and watches `schematics/vibe/` for new ones. It also writes its game folder to `~/.vibe-builder/instances.json` so the plugin can export to it.
+
+Full steps, paste rules and troubleshooting: [docs/setup.md](../docs/setup.md).
