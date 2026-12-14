@@ -6,6 +6,7 @@ export default tseslint.config(
     ignores: [
       "**/node_modules/",
       "**/dist/",
+      "plugin/server/",
       "mod/",
       "tools/ticket-sync/",
       "tools/notes/",

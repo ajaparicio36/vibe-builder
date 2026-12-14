@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "vibe-builder": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/vibe-builder-mcp.mjs"],
+      "env": { "VIBE_WORKDIR": "${CLAUDE_PROJECT_DIR}" }
+    }
+  }
+}

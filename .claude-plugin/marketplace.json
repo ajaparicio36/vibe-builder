@@ -1,0 +1,12 @@
+{
+  "name": "vibe-builder",
+  "owner": { "name": "ajaparicio36" },
+  "metadata": { "description": "Vibe Builder: build Minecraft schematics with Claude." },
+  "plugins": [
+    {
+      "name": "vibe-builder",
+      "source": "./plugin",
+      "description": "Build Minecraft schematics with Claude and export them to the Vibe Builder Fabric mod."
+    }
+  ]
+}
