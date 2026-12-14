@@ -35,6 +35,12 @@ processResources {
 	filesMatching("fabric.mod.json") {
 		expand "version": version
 	}
+
+	// The counting table is shared with ts/core: one copy in the repo, packed into the jar.
+	from("../spec") {
+		include "block-items.json"
+		into "vibebuilder"
+	}
 }
 
 tasks.withType(JavaCompile).configureEach {
