@@ -1,0 +1,265 @@
+package dev.vibebuilder.hologram;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.vibebuilder.library.Schematic;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class DiffIndexTest {
+	private static BlockState AIR;
+	private static BlockState STONE;
+
+	@BeforeAll
+	static void boot() {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
+		AIR = Blocks.AIR.defaultBlockState();
+		STONE = Blocks.STONE.defaultBlockState();
+	}
+
+	private static final class FakeWorld implements DiffIndex.WorldView {
+		final Map<BlockPos, BlockState> blocks = new HashMap<>();
+
+		@Override
+		public BlockState get(BlockPos p) {
+			return blocks.getOrDefault(p, AIR);
+		}
+	}
+
+	/** Every cell is stone. */
+	private static Schematic stone(int w, int h, int l) {
+		int[] cells = new int[w * h * l];
+		Arrays.fill(cells, 1);
+		return new Schematic("t", w, h, l, new BlockState[] {AIR, STONE}, cells, 0, Map.of());
+	}
+
+	private static Placement at(Schematic s, BlockPos origin, Rotation r, Mirror m) {
+		return new Placement(origin, r, m, s.width(), s.height(), s.length());
+	}
+
+	private static DiffIndex built(Schematic s, Placement p, DiffIndex.WorldView w) {
+		DiffIndex d = new DiffIndex(s, p);
+		d.startBuild();
+		assertTrue(d.buildStep(w, Integer.MAX_VALUE));
+		return d;
+	}
+
+	@Test
+	void totalsAfterFullBuild() {
+		int[] cells = new int[4 * 3 * 5];
+		Arrays.fill(cells, 1);
+		cells[0] = 0; // one air cell
+		Schematic s = new Schematic("t", 4, 3, 5, new BlockState[] {AIR, STONE}, cells, 0, Map.of());
+		Placement p = at(s, new BlockPos(10, 64, 10), Rotation.NONE, Mirror.NONE);
+		FakeWorld w = new FakeWorld();
+		w.blocks.put(new BlockPos(11, 64, 10), STONE); // local (1,0,0): correct
+		w.blocks.put(new BlockPos(12, 64, 10), Blocks.DIRT.defaultBlockState()); // wrong
+		DiffIndex d = built(s, p, w);
+		assertTrue(d.built());
+		assertEquals(59, d.total());
+		assertEquals(1, d.correct());
+		assertEquals(1, d.wrong());
+		assertEquals(57, d.missing());
+	}
+
+	@Test
+	void invalidateFlipsMissingToCorrectAndBumpsVersion() {
+		Schematic s = stone(2, 2, 2);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), w);
+		int v = d.version();
+		w.blocks.put(new BlockPos(1, 1, 0), STONE);
+		d.invalidate(new BlockPos(1, 1, 0), w);
+		assertEquals(1, d.correct());
+		assertEquals(7, d.missing());
+		assertTrue(d.version() > v);
+		v = d.version();
+		d.invalidate(new BlockPos(1, 1, 0), w); // unchanged: no bump
+		assertEquals(v, d.version());
+	}
+
+	@Test
+	void outsidePositionIsIgnored() {
+		Schematic s = stone(2, 2, 2);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), w);
+		int v = d.version();
+		w.blocks.put(new BlockPos(5, 0, 0), STONE);
+		d.invalidate(new BlockPos(5, 0, 0), w);
+		d.invalidate(new BlockPos(0, -1, 0), w);
+		assertEquals(v, d.version());
+		assertEquals(8, d.missing());
+	}
+
+	@Test
+	void invalidateBeforeBuiltIsIgnored() {
+		Schematic s = stone(2, 2, 2);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = new DiffIndex(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE));
+		d.invalidate(BlockPos.ZERO, w); // never started
+		d.startBuild();
+		w.blocks.put(new BlockPos(1, 1, 1), STONE); // cell not yet built
+		d.invalidate(new BlockPos(1, 1, 1), w);
+		assertEquals(0, d.total());
+		assertTrue(d.buildStep(w, 100));
+		assertEquals(1, d.correct()); // the build itself saw the block
+	}
+
+	@Test
+	void invalidateSectionRechecksOnlyThatSection() {
+		Schematic s = stone(32, 1, 1);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), w);
+		w.blocks.put(new BlockPos(3, 0, 0), STONE);
+		w.blocks.put(new BlockPos(20, 0, 0), STONE);
+		d.invalidateSection(SectionPos.of(0, 0, 0), w);
+		assertEquals(1, d.correct());
+		d.invalidateSection(SectionPos.of(1, 0, 0), w);
+		assertEquals(2, d.correct());
+	}
+
+	@Test
+	void budgetedBuildMatchesFullBuild() {
+		Schematic s = stone(5, 4, 3);
+		FakeWorld w = new FakeWorld();
+		w.blocks.put(new BlockPos(2, 1, 1), STONE);
+		Placement p = at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE);
+		DiffIndex d = new DiffIndex(s, p);
+		d.startBuild();
+		int steps = 1;
+		while (!d.buildStep(w, 7)) {
+			steps++;
+		}
+		DiffIndex full = built(s, p, w);
+		assertEquals(9, steps); // ceil(60 / 7)
+		assertEquals(full.total(), d.total());
+		assertEquals(full.correct(), d.correct());
+		assertEquals(full.missing(), d.missing());
+	}
+
+	@Test
+	void layerFilterUsesSchematicLocalY() {
+		Schematic s = stone(2, 3, 2);
+		DiffIndex d = built(s, at(s, new BlockPos(0, 70, 0), Rotation.NONE, Mirror.NONE), new FakeWorld());
+		List<BlockPos> got = new ArrayList<>();
+		d.forEachVisible(new BlockPos(0, 70, 0), 100, OptionalInt.of(1), 1000, (pos, t, st) -> got.add(pos));
+		assertEquals(4, got.size());
+		assertTrue(got.stream().allMatch(p -> p.getY() == 71));
+	}
+
+	@Test
+	void emitsOnlyMissingAndWrongNeverCorrect() {
+		Schematic s = stone(2, 1, 1);
+		FakeWorld w = new FakeWorld();
+		w.blocks.put(new BlockPos(0, 0, 0), STONE);
+		w.blocks.put(new BlockPos(1, 0, 0), Blocks.DIRT.defaultBlockState());
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), w);
+		List<Matcher.Status> got = new ArrayList<>();
+		d.forEachVisible(BlockPos.ZERO, 50, OptionalInt.empty(), 10, (pos, t, st) -> got.add(st));
+		assertEquals(List.of(Matcher.Status.WRONG), got);
+	}
+
+	@Test
+	void sectionsAreVisitedNearestFirst() {
+		Schematic s = stone(64, 1, 64);
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), new FakeWorld());
+		BlockPos camera = new BlockPos(50, 0, 50);
+		List<Long> centreDist = new ArrayList<>();
+		List<BlockPos> first = new ArrayList<>();
+		d.forEachVisible(camera, 200, OptionalInt.empty(), 100000, (pos, t, st) -> {
+			long dx = (pos.getX() >> 4 << 4) + 8 - camera.getX();
+			long dz = (pos.getZ() >> 4 << 4) + 8 - camera.getZ();
+			centreDist.add(dx * dx + dz * dz);
+			if (first.isEmpty()) {
+				first.add(pos);
+			}
+		});
+		assertEquals(64 * 64, centreDist.size());
+		assertEquals(3, first.get(0).getX() >> 4); // first cell is in the camera's section
+		assertEquals(3, first.get(0).getZ() >> 4);
+		for (int i = 1; i < centreDist.size(); i++) {
+			assertTrue(centreDist.get(i) >= centreDist.get(i - 1), "section order broke at " + i);
+		}
+	}
+
+	@Test
+	void capIsRespected() {
+		Schematic s = stone(16, 4, 16);
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), new FakeWorld());
+		int[] n = {0};
+		d.forEachVisible(BlockPos.ZERO, 100, OptionalInt.empty(), 37, (pos, t, st) -> n[0]++);
+		assertEquals(37, n[0]);
+	}
+
+	@Test
+	void radiusLimitsEmission() {
+		Schematic s = stone(64, 1, 1);
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), new FakeWorld());
+		int[] n = {0};
+		d.forEachVisible(BlockPos.ZERO, 10, OptionalInt.empty(), 1000, (pos, t, st) -> n[0]++);
+		assertEquals(11, n[0]); // x = 0..10
+	}
+
+	@Test
+	void everyRotationAndMirrorAgreesWithPlacement() {
+		// Asymmetric 3x2x5 with a marker cell at (2, 1, 4) among air so a wrong inverse shows up.
+		int[] cells = new int[3 * 2 * 5];
+		int marker = 2 + 4 * 3 + 1 * 3 * 5;
+		cells[marker] = 1;
+		cells[0] = 1;
+		Schematic s = new Schematic("t", 3, 2, 5, new BlockState[] {AIR, STONE}, cells, 0, Map.of());
+		for (Rotation r : Rotation.values()) {
+			for (Mirror m : Mirror.values()) {
+				Placement p = at(s, new BlockPos(-7, 5, 9), r, m);
+				Set<BlockPos> expected = new HashSet<>(Set.of(p.toWorld(2, 1, 4), p.toWorld(0, 0, 0)));
+				FakeWorld w = new FakeWorld();
+				DiffIndex d = built(s, p, w);
+				Set<BlockPos> got = new HashSet<>();
+				d.forEachVisible(new BlockPos(-7, 5, 9), 100, OptionalInt.empty(), 100, (pos, t, st) -> got.add(pos));
+				assertEquals(expected, got, r + " " + m);
+				BlockPos target = p.toWorld(2, 1, 4);
+				w.blocks.put(target, STONE);
+				d.invalidate(target, w);
+				assertEquals(1, d.correct(), r + " " + m);
+				assertEquals(1, d.missing(), r + " " + m);
+			}
+		}
+	}
+
+	@Test
+	void hugeSchematicAllocatesAndBuildsFastEnough() {
+		Schematic huge = stone(256, 256, 256);
+		DiffIndex big = new DiffIndex(huge, at(huge, BlockPos.ZERO, Rotation.NONE, Mirror.NONE));
+		big.startBuild();
+		assertFalse(big.built());
+		assertEquals(0, big.total());
+
+		Schematic s = stone(64, 64, 64);
+		DiffIndex d = new DiffIndex(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE));
+		d.startBuild();
+		long t0 = System.nanoTime();
+		assertTrue(d.buildStep(p -> STONE, Integer.MAX_VALUE));
+		long ms = (System.nanoTime() - t0) / 1_000_000;
+		assertEquals(64 * 64 * 64, d.correct());
+		assertTrue(ms < 1000, "64^3 build took " + ms + " ms");
+	}
+}

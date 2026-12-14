@@ -1,0 +1,126 @@
+package dev.vibebuilder.client.library;
+
+import dev.vibebuilder.VibeBuilder;
+import dev.vibebuilder.client.hologram.PlacementStore;
+import dev.vibebuilder.hologram.HologramState;
+import dev.vibebuilder.hologram.HologramState.Mode;
+import dev.vibebuilder.hologram.Placement;
+import dev.vibebuilder.library.Schematic;
+import dev.vibebuilder.library.SchematicLoader.Failed;
+import dev.vibebuilder.library.SchematicLoader.Loaded;
+import dev.vibebuilder.library.SchematicLoader.LoadResult;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jspecify.annotations.Nullable;
+
+/** The schematics folder and the one way a file becomes the active hologram. CLIENT THREAD ONLY. */
+public final class Library {
+	public record Entry(Path file, String name, long size, FileTime modified) {}
+
+	private Library() {}
+
+	public static Path root() {
+		return FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().resolve("schematics");
+	}
+
+	public static Path vibeDir() {
+		return root().resolve("vibe");
+	}
+
+	/** Path relative to the schematics folder with '/' separators; the absolute path if it lies outside. */
+	public static String relative(Path file) {
+		Path abs = file.toAbsolutePath().normalize();
+		Path r = root();
+		return (abs.startsWith(r) ? r.relativize(abs) : abs).toString().replace('\\', '/');
+	}
+
+	/** Resolves a stored name back to a file inside the schematics folder; null for anything else. */
+	public static @Nullable Path resolve(String rel) {
+		Path r = root();
+		Path p = r.resolve(rel).normalize();
+		return p.startsWith(r) && p.getFileName() != null && p.getFileName().toString().endsWith(".schem") ? p : null;
+	}
+
+	/** Every .schem under the schematics folder, newest first. */
+	public static List<Entry> list() {
+		Path r = root();
+		if (!Files.isDirectory(r)) {
+			return List.of();
+		}
+		try (Stream<Path> walk = Files.walk(r)) {
+			return walk.filter(p -> p.getFileName().toString().endsWith(".schem") && Files.isRegularFile(p))
+				.map(Library::entry)
+				.flatMap(Stream::ofNullable)
+				.sorted(Comparator.comparing(Entry::modified).reversed())
+				.toList();
+		} catch (IOException | RuntimeException e) {
+			VibeBuilder.LOGGER.warn("Could not list {}", r, e);
+			return List.of();
+		}
+	}
+
+	private static @Nullable Entry entry(Path p) {
+		try {
+			return new Entry(p, relative(p), Files.size(p), Files.getLastModifiedTime(p));
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Loads off-thread, then makes the file the active hologram. {@code after} sees the result on the client thread
+	 * once it was applied (or failed); without it a failure goes to the action bar.
+	 */
+	public static void activate(Path file, @Nullable Consumer<LoadResult> after) {
+		SchematicLoads.loadAsync(file, result -> {
+			if (result instanceof Loaded loaded) {
+				apply(file, loaded.schematic());
+			} else if (result instanceof Failed failed && after == null) {
+				Minecraft.getInstance().gui.hud.setOverlayMessage(Component.translatable("vibebuilder.load.failed", failed.reason()), false);
+			}
+			if (after != null) {
+				after.accept(result);
+			}
+		});
+	}
+
+	private static void apply(Path file, Schematic s) {
+		PlacementStore.Saved saved = PlacementStore.saved(relative(file));
+		if (saved != null) {
+			Placement p = new Placement(saved.origin(), saved.rotation(), saved.mirror(), s.width(), s.height(), s.length());
+			HologramState.activate(file, s, p, saved.locked() ? Mode.LOCKED : Mode.PLACING);
+			HologramState.setLayer(saved.layer());
+			PlacementControls.setFollow(false);
+			return;
+		}
+		Placement p = new Placement(crosshairOrigin(Minecraft.getInstance()), Rotation.NONE, Mirror.NONE, s.width(), s.height(), s.length());
+		HologramState.activate(file, s, p, Mode.PLACING);
+		HologramState.setLayer(OptionalInt.empty());
+		PlacementControls.setFollow(true);
+	}
+
+	/** The block in front of the targeted face, or the player's own block when nothing is targeted. */
+	public static BlockPos crosshairOrigin(Minecraft mc) {
+		if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+			return hit.getBlockPos().relative(hit.getDirection());
+		}
+		Player player = mc.player;
+		return player == null ? BlockPos.ZERO : player.blockPosition();
+	}
+}
