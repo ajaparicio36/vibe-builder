@@ -1,6 +1,7 @@
 export const VERSION: string = "0.0.0";
 
 export * from "./types.js";
+export * from "./spec-path.js";
 export * from "./registry.js";
 export * from "./state.js";
 export * from "./search.js";

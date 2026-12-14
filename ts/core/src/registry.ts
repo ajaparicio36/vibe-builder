@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { specPath } from "./spec-path.js";
 
 export interface BlockDef {
   readonly default: Readonly<Record<string, string>>;
@@ -71,11 +71,11 @@ function parseRegistry(raw: unknown, file: string): Registry {
 const cache = new Map<string, Registry>();
 
 export function loadRegistry(version = "26.4"): Registry {
-  const hit = cache.get(version);
-  if (hit) return hit;
   if (!/^[0-9a-z.]+$/.test(version)) throw new Error(`bad registry version: ${version}`);
-  const file = fileURLToPath(new URL(`../../../spec/blocks-${version}.json`, import.meta.url));
+  const file = specPath(`blocks-${version}.json`);
+  const hit = cache.get(file);
+  if (hit) return hit;
   const reg = parseRegistry(JSON.parse(readFileSync(file, "utf8")) as unknown, file);
-  cache.set(version, reg);
+  cache.set(file, reg);
   return reg;
 }
