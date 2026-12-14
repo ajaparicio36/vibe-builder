@@ -18,3 +18,7 @@ export * from "./autoshape.js";
 export * from "./lint.js";
 export * from "./inspect.js";
 export * from "./data/falling-types.js";
+export * from "./render/index.js";
+export * from "./schem/nbt.js";
+export * from "./schem/schem.js";
+export * from "./materials.js";

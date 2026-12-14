@@ -1,8 +1,11 @@
 import type { Registry } from "./registry.js";
+import { decodeNbt, encodeNbt, nbt, type NbtCompound } from "./schem/nbt.js";
 import { formatState, parseState } from "./state.js";
 import { fail, ok, type BlockState, type OpResult, type Result, type Vec3 } from "./types.js";
 
 export const MAX_SIZE = 64;
+/** Cap for loaded drafts (.schem files, deserialized JSON); generation ops keep MAX_SIZE. */
+export const LOAD_MAX_SIZE = 256;
 
 const AIR_ID = "minecraft:air";
 const AIR: BlockState = { id: AIR_ID, props: {} };
@@ -22,6 +25,13 @@ interface Snapshot {
   readonly palette: Readonly<Record<string, string>>;
 }
 
+/** Block entity data kept from a loaded file; `block` is the block id the cell held at load. */
+export interface BlockEntity {
+  readonly block: string;
+  readonly id: string;
+  readonly data: NbtCompound;
+}
+
 export interface Draft {
   readonly id: string; // caller-supplied; core never generates randomness
   readonly name: string;
@@ -33,6 +43,8 @@ export interface Draft {
   table: StateTable;
   /** @internal */
   readonly checkpoints: Map<string, Snapshot>;
+  /** Load-time data keyed "x,y,z"; immutable and shared by reference, never part of snapshots. */
+  readonly blockEntities: ReadonlyMap<string, BlockEntity>;
   /** @internal */
   readonly reg: Registry;
 }
@@ -111,14 +123,14 @@ export function forEachCell(
   }
 }
 
-function checkSize(size: Vec3): Result<void> {
+function checkSize(size: Vec3, maxSize: number): Result<void> {
   for (const [i, n] of size.entries()) {
     const axis = "xyz"[i];
     if (!Number.isInteger(n) || n < 1) {
-      return fail("bad_params", `size ${axis} must be an integer from 1 to ${MAX_SIZE} (got ${n}).`);
+      return fail("bad_params", `size ${axis} must be an integer from 1 to ${maxSize} (got ${n}).`);
     }
-    if (n > MAX_SIZE) {
-      return fail("too_large", `size ${axis} is ${n}; the maximum is ${MAX_SIZE}. Split the build into parts.`);
+    if (n > maxSize) {
+      return fail("too_large", `size ${axis} is ${n}; the maximum is ${maxSize}. Split the build into parts.`);
     }
   }
   return ok(undefined);
@@ -145,8 +157,9 @@ export function createDraft(
   size: Vec3,
   palette: Readonly<Record<string, string>>,
   reg: Registry,
+  maxSize: number = MAX_SIZE,
 ): Result<Draft> {
-  const sz = checkSize(size);
+  const sz = checkSize(size, maxSize);
   if (!sz.ok) return sz;
   const pal = normalizePalette(palette, reg);
   if (!pal.ok) return pal;
@@ -158,8 +171,32 @@ export function createDraft(
     cells: new Uint16Array(size[0] * size[1] * size[2]),
     table: newTable(),
     checkpoints: new Map(),
+    blockEntities: new Map(),
     reg,
   });
+}
+
+/**
+ * A loaded draft: `slots[i]` indexes `states` for each cell (x + z*W + y*W*L); `slots` is consumed.
+ * Unlike createDraft it accepts sizes up to LOAD_MAX_SIZE.
+ */
+export function draftFromGrid(
+  id: string,
+  name: string,
+  size: Vec3,
+  states: readonly BlockState[],
+  slots: Uint16Array,
+  blockEntities: ReadonlyMap<string, BlockEntity>,
+  reg: Registry,
+): Result<Draft> {
+  const made = createDraft(id, name, size, {}, reg, LOAD_MAX_SIZE);
+  if (!made.ok) return made;
+  const d = made.value;
+  if (slots.length !== d.cells.length) return fail("bad_params", "Grid does not match the draft size.");
+  const remap = states.map((s) => intern(d, s));
+  for (let i = 0; i < slots.length; i++) slots[i] = remap[slots[i] ?? 0] ?? 0;
+  d.cells = slots;
+  return ok({ ...d, blockEntities });
 }
 
 /** `@role` via the palette, otherwise a literal block state. */
@@ -190,6 +227,7 @@ export function cloneDraft(d: Draft): Draft {
     cells: d.cells.slice(),
     table: copyTable(d.table),
     checkpoints: new Map(d.checkpoints), // snapshots are immutable
+    blockEntities: d.blockEntities,
     reg: d.reg,
   };
 }
@@ -262,6 +300,37 @@ export interface DraftJson {
   readonly checkpoints: Readonly<
     Record<string, { readonly palette: Readonly<Record<string, string>>; readonly cells: readonly (readonly [number, number])[] }>
   >;
+  /** Base64 of an uncompressed NBT compound { "x,y,z": { block, id, data } }; absent = none. */
+  readonly blockEntities?: string;
+}
+
+function encodeBlockEntities(m: ReadonlyMap<string, BlockEntity>): string {
+  const root = nbt.compound(
+    Object.fromEntries(
+      [...m].map(([k, e]) => [k, nbt.compound({ block: nbt.string(e.block), id: nbt.string(e.id), data: e.data })]),
+    ),
+  );
+  return Buffer.from(encodeNbt("", root)).toString("base64");
+}
+
+function decodeBlockEntities(text: unknown, size: Vec3): Result<Map<string, BlockEntity>> {
+  const bad = (why: string): Result<never> => fail("bad_params", `blockEntities: ${why}`);
+  if (typeof text !== "string") return bad("expected a base64 string.");
+  const dec = decodeNbt(new Uint8Array(Buffer.from(text, "base64")));
+  if (!dec.ok) return bad(dec.error.message);
+  const out = new Map<string, BlockEntity>();
+  for (const [key, v] of Object.entries(dec.value.root.value)) {
+    const c = v.type === "compound" ? v.value : undefined;
+    const block = c?.["block"];
+    const id = c?.["id"];
+    const data = c?.["data"];
+    const at = /^(\d+),(\d+),(\d+)$/.exec(key)?.slice(1).map(Number);
+    if (block?.type !== "string" || id?.type !== "string" || data?.type !== "compound" || at?.length !== 3 || at.some((n, i) => n >= (size[i] ?? 0))) {
+      return bad(`bad entry "${key}".`);
+    }
+    out.set(key, { block: block.value, id: id.value, data });
+  }
+  return ok(out);
 }
 
 function encodeRuns(cells: Uint16Array): [number, number][] {
@@ -285,6 +354,7 @@ export function serializeDraft(d: Draft): DraftJson {
     checkpoints: Object.fromEntries(
       [...d.checkpoints].map(([k, s]) => [k, { palette: { ...s.palette }, cells: encodeRuns(s.cells) }]),
     ),
+    ...(d.blockEntities.size > 0 ? { blockEntities: encodeBlockEntities(d.blockEntities) } : {}),
   };
 }
 
@@ -330,8 +400,10 @@ export function deserializeDraft(json: unknown, reg: Registry): Result<Draft> {
     return fail("bad_params", "Not a serialized draft: expected id, name, size, palette, states, cells, checkpoints.");
   }
   const [w, h, l] = json["size"];
-  const d = createDraft(json["id"], json["name"], [w ?? 0, h ?? 0, l ?? 0], json["palette"], reg);
+  const d = createDraft(json["id"], json["name"], [w ?? 0, h ?? 0, l ?? 0], json["palette"], reg, LOAD_MAX_SIZE);
   if (!d.ok) return d;
+  const entities = json["blockEntities"] === undefined ? undefined : decodeBlockEntities(json["blockEntities"], d.value.size);
+  if (entities && !entities.ok) return entities;
   const keys = json["states"];
   if (keys[0] !== AIR_ID) return fail("bad_params", `states[0] must be ${AIR_ID}.`);
   for (const key of keys.slice(1)) {
@@ -352,5 +424,5 @@ export function deserializeDraft(json: unknown, reg: Registry): Result<Draft> {
     if (!sc.ok) return sc;
     d.value.checkpoints.set(name, { cells: sc.value, palette: pal.value });
   }
-  return d;
+  return ok(entities ? { ...d.value, blockEntities: entities.value } : d.value);
 }
