@@ -7,13 +7,25 @@ import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.Matcher;
 import dev.vibebuilder.hologram.Placement;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.core.Direction;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -40,15 +52,25 @@ public final class HologramRenderer {
 	private static final int NO_MAP_COLOR_FILL = 0x60C0C0C0;
 	private static final double REVEAL_REACH = 6.0;
 	private static final double REVEAL_STEP = 0.25;
+	// shortcut: only the nearest GHOST_CAP missing cells get a ghost model, the rest stay outlines; raise it if big builds look patchy
+	private static final int GHOST_CAP = 4096;
+	private static final int GHOST_ALPHA = 0x73;
+	private static final float GHOST_SCALE = 0.98f;
+	private static final Direction[] FACES = Direction.values();
 
-	/** One drawable cell; {@code fill} 0 means outline only. */
-	private record Cell(BlockPos pos, int outline, int fill) {}
+	/** One drawable cell; {@code fill} 0 means no fill, {@code ghost} non-null draws the target model see-through instead of an outline. */
+	private record Cell(BlockPos pos, int outline, int fill, @Nullable BlockState ghost) {}
+
+	/** Model parts and per-tint-index colours of one block state, as the ghost pass draws it. */
+	private record Ghost(List<BlockStateModelPart> parts, int[] tints) {}
 
 	/** Everything the cached cell list depends on. */
 	private record Key(DiffIndex index, int version, BlockPos camera, boolean reveal, OptionalInt layer) {}
 
 	private static @Nullable Key cachedKey;
 	private static List<Cell> cachedCells = List.of();
+	private static final Map<BlockState, Ghost> GHOSTS = new HashMap<>();
+	private static final QuadInstance QUAD = new QuadInstance();
 
 	private HologramRenderer() {}
 
@@ -158,9 +180,28 @@ public final class HologramRenderer {
 		}
 		ctx.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.linesTranslucent(), (pose, buf) -> {
 			for (Cell c : cells) {
-				cellBox(buf, pose, c, cam, width, false);
+				if (c.ghost() == null) {
+					cellBox(buf, pose, c, cam, width, false);
+				}
 			}
 		});
+		if (cells.stream().anyMatch(c -> c.ghost() != null)) {
+			ctx.submitNodeCollector().submitCustomGeometry(stack, Sheets.translucentBlockItemSheet(), (pose, buf) -> {
+				PoseStack.Pose p = new PoseStack.Pose();
+				for (Cell c : cells) {
+					BlockState state = c.ghost();
+					if (state == null) {
+						continue;
+					}
+					p.set(pose);
+					p.translate((float) (c.pos().getX() - cam.x) + 0.5f, (float) (c.pos().getY() - cam.y) + 0.5f,
+						(float) (c.pos().getZ() - cam.z) + 0.5f);
+					p.scale(GHOST_SCALE, GHOST_SCALE, GHOST_SCALE);
+					p.translate(-0.5f, -0.5f, -0.5f);
+					ghostQuads(buf, p, ghost(state));
+				}
+			});
+		}
 		if (cells.stream().anyMatch(c -> c.fill() != 0)) {
 			ctx.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.debugFilledBox(), (pose, buf) -> {
 				for (Cell c : cells) {
@@ -178,18 +219,66 @@ public final class HologramRenderer {
 		OptionalInt layer = HologramState.layer();
 		Key key = new Key(index, index.version(), camera, reveal, layer);
 		if (!key.equals(cachedKey)) {
+			if (cachedKey == null || cachedKey.index() != index) {
+				GHOSTS.clear();
+			}
 			List<Cell> out = new ArrayList<>();
+			List<Cell> ghostable = new ArrayList<>();
 			index.forEachVisible(camera, RADIUS, layer, CELL_CAP, (world, target, status) -> {
 				if (status == Matcher.Status.WRONG) {
-					out.add(new Cell(world, WRONG_OUTLINE, WRONG_FILL));
+					out.add(new Cell(world, WRONG_OUTLINE, WRONG_FILL, null));
+				} else if (target.getRenderShape() == RenderShape.MODEL && !ghost(target).parts().isEmpty()) {
+					ghostable.add(new Cell(world, MISSING_OUTLINE, 0, target));
 				} else {
-					out.add(new Cell(world, MISSING_OUTLINE, reveal ? mapFill(target) : 0));
+					out.add(new Cell(world, MISSING_OUTLINE, reveal ? mapFill(target) : 0, null));
 				}
 			});
+			ghostable.sort(Comparator.comparingDouble(c -> c.pos().distSqr(camera)));
+			for (int i = 0; i < ghostable.size(); i++) {
+				Cell c = ghostable.get(i);
+				out.add(i < GHOST_CAP ? c : new Cell(c.pos(), MISSING_OUTLINE, reveal ? mapFill(c.ghost()) : 0, null));
+			}
 			cachedCells = out;
 			cachedKey = key;
 		}
 		return cachedCells;
+	}
+
+	/** Model parts and default tint colours of {@code state}, cached; empty parts mean "no model, draw an outline". */
+	private static Ghost ghost(BlockState state) {
+		return GHOSTS.computeIfAbsent(state, s -> {
+			Minecraft mc = Minecraft.getInstance();
+			List<BlockStateModelPart> parts = new ArrayList<>();
+			// fixed seed: random model variants (e.g. rotated stone) are not worth a per-position lookup in a preview
+			mc.getModelManager().getBlockStateModelSet().get(s).collectParts(RandomSource.create(42L), parts);
+			List<BlockTintSource> sources = mc.getBlockColors().getTintSources(s);
+			int[] tints = new int[sources.size()];
+			for (int i = 0; i < tints.length; i++) {
+				tints[i] = 0xFF000000 | sources.get(i).color(s);
+			}
+			return new Ghost(List.copyOf(parts), tints);
+		});
+	}
+
+	/** Every quad of the ghost's model at {@code GHOST_ALPHA}, full bright, tinted like an item of that block. */
+	private static void ghostQuads(VertexConsumer buf, PoseStack.Pose pose, Ghost g) {
+		int base = ARGB.color(GHOST_ALPHA, 0xFFFFFF);
+		for (BlockStateModelPart part : g.parts()) {
+			for (Direction face : FACES) {
+				for (BakedQuad quad : part.getQuads(face)) {
+					ghostQuad(buf, pose, quad, base, g.tints());
+				}
+			}
+			for (BakedQuad quad : part.getQuads(null)) {
+				ghostQuad(buf, pose, quad, base, g.tints());
+			}
+		}
+	}
+
+	private static void ghostQuad(VertexConsumer buf, PoseStack.Pose pose, BakedQuad quad, int base, int[] tints) {
+		int tint = quad.materialInfo().tintIndex();
+		QUAD.setColor(tint >= 0 && tint < tints.length ? ARGB.multiply(base, tints[tint]) : base);
+		buf.putBakedQuad(pose, quad, QUAD);
 	}
 
 	private static int mapFill(BlockState target) {
