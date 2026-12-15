@@ -15,6 +15,8 @@ In Claude Code:
 
 Requires Node 22 or newer on your PATH. The server starts automatically with the plugin.
 
+To update later, run `/plugin marketplace update vibe-builder`, then `/plugin update vibe-builder@vibe-builder`, and restart Claude Code. Plugins from this marketplace do not update on their own.
+
 ## Use
 
 ```
@@ -23,7 +25,11 @@ Requires Node 22 or newer on your PATH. The server starts automatically with the
 
 To change an existing schematic, ask for a remix and name it, for example: `/vibe-builder:vibe-build remix small-cabin with a dark oak palette`.
 
-Claude builds in rounds. After each round the critic grades four renders (two isometric views, front and top) plus a lint report. The build stops after at most 6 rounds.
+Claude builds in rounds. After each round the critic grades four renders (two isometric views, front and top) plus a lint report. A build gets at most 6 full review rounds.
+
+A draft can be up to 256 wide, 192 high and 256 long. For anything over 64 blocks on a side, Claude builds and reviews it in sections of up to 64, then reviews the whole build before it finalizes. Big builds take many more rounds, so they use a lot more of your Claude usage.
+
+Windows use full glass blocks unless your brief asks for glass panes. Every build gets a clear entrance at ground level.
 
 ## Where files land
 
@@ -42,7 +48,7 @@ Add `.vibe/` to your `.gitignore`.
 
 Ask Claude to export it. It copies the schematic into `schematics/vibe/` inside your Minecraft folder. If you have several game instances, it asks which one.
 
-Then load it with the Vibe Builder Fabric mod (Minecraft Java 26.4). The mod shows the build as a hologram, marks wrong blocks, tracks the materials you still need, and pastes instantly in creative. The `.schem` also opens in other tools that read Sponge v3.
+Then load it with the Vibe Builder Fabric mod (Minecraft Java 26.4). The mod shows the build as a hologram with see-through copies of the missing blocks, marks wrong blocks red, tracks the materials you still need, and pastes instantly in creative. The `.schem` also opens in other tools that read Sponge v3.
 
 ## Privacy
 
