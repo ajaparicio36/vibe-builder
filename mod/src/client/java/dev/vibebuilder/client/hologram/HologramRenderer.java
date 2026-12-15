@@ -174,7 +174,8 @@ public final class HologramRenderer {
 		if (index == null) {
 			return;
 		}
-		List<Cell> cells = cells(index, ctx.levelState().cameraRenderState.blockPos);
+		// cameraRenderState.blockPos is the camera's live MutableBlockPos: copy it, or the cache key never changes as you move
+		List<Cell> cells = cells(index, BlockPos.containing(cam));
 		if (cells.isEmpty()) {
 			return;
 		}
