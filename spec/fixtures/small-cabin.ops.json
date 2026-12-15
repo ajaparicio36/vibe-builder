@@ -38,7 +38,7 @@
       "at": [1, 2, 8],
       "facing": "outward",
       "block": "@glass",
-      "params": { "width": 2, "height": 1, "sill": "@trim" }
+      "params": { "width": 2, "height": 1, "sill": "@trim", "glass": "pane" }
     },
     {
       "op": "place",
@@ -46,7 +46,7 @@
       "at": [6, 2, 8],
       "facing": "outward",
       "block": "@glass",
-      "params": { "width": 2, "height": 1 }
+      "params": { "width": 2, "height": 1, "glass": "pane" }
     },
     { "op": "place", "feature": "light", "at": [1, 1, 1], "block": "@light", "params": { "mount": "floor" } }
   ]

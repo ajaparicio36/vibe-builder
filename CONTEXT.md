@@ -49,7 +49,7 @@ A PNG image of a draft. A review makes four: two isometric views, a front view a
 _Avoid_: Screenshot, preview
 
 **Lint**:
-Automatic checks on a draft. Rules are `gravity`, `unsupported`, `half_block`, `soil`, `loose_fluid` and `detached`. Errors block finalize.
+Automatic checks on a draft. Rules are `gravity`, `unsupported`, `half_block`, `soil`, `loose_fluid`, `detached`, `no_entrance` and `blocked_door`. Errors block finalize.
 _Avoid_: Validation
 
 **Critic**:

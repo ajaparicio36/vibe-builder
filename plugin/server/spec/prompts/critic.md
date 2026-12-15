@@ -13,7 +13,7 @@ Decide each criterion pass or fail from the renders and lint.
 3. **Facade.** Windows and doors repeat in a rhythm. No blank wall plane is longer than 5 blocks.
 4. **Depth.** Trims, pillars, insets, or overhangs break up every large flat face. A wall that is one flat plane fails.
 5. **Palette.** 3 to 6 main blocks, with enough contrast between roles (wall, trim, roof, floor, accent). Nothing off-theme for the brief.
-6. **Usable.** The door is reachable from the ground. Ceilings are at least 3 blocks high. The interior is not solid.
+6. **Usable.** Every building has a clear entrance at ground level: a door or doorway you can walk up to, with steps or a path when it sits above the ground, easy to spot from the front. A build longer than 12 blocks on a side, or with several rooms, has at least two entrances. Ceilings are at least 3 blocks high. The interior is not solid.
 7. **Clean.** The lint report has zero errors. Any error fails this criterion.
 
 ## Output

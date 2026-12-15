@@ -372,3 +372,59 @@ describe("lint: report", () => {
     expect(ms).toBeLessThan(2000);
   });
 });
+
+/** A 5x4x5 stone hut: floor, 3-high walls, roof; returns it with no openings. */
+function hut(): Draft {
+  const d = mk([5, 5, 5]);
+  for (let x = 0; x < 5; x++) {
+    for (let z = 0; z < 5; z++) {
+      put(d, [x, 0, z], "minecraft:stone");
+      put(d, [x, 4, z], "minecraft:stone");
+      if (x === 0 || x === 4 || z === 0 || z === 4) for (let y = 1; y < 4; y++) put(d, [x, y, z], "minecraft:stone");
+    }
+  }
+  return d;
+}
+
+describe("lint: no_entrance", () => {
+  test("a sealed room is an error", () => {
+    const issues = of(hut(), "no_entrance");
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: "error", pos: [1, 1, 1] });
+  });
+
+  test("a door in an outer wall is a way in", () => {
+    const d = hut();
+    put(d, [2, 1, 0], "minecraft:oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]");
+    put(d, [2, 2, 0], "minecraft:oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]");
+    expect(of(d, "no_entrance")).toHaveLength(0);
+  });
+
+  test("an open doorway is a way in", () => {
+    const d = hut();
+    put(d, [2, 1, 4], "minecraft:air");
+    put(d, [2, 2, 4], "minecraft:air");
+    expect(of(d, "no_entrance")).toHaveLength(0);
+  });
+
+  test("a one-cell void (a flue) is not a room", () => {
+    const d = mk([3, 4, 3]);
+    for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) for (let y = 0; y < 4; y++) put(d, [x, y, z], "minecraft:stone");
+    put(d, [1, 1, 1], "minecraft:air");
+    put(d, [1, 2, 1], "minecraft:air");
+    expect(of(d, "no_entrance")).toHaveLength(0);
+  });
+});
+
+describe("lint: blocked_door", () => {
+  test("a block right in front of a door is a warning; a clear door is not", () => {
+    const d = hut();
+    put(d, [2, 1, 0], "minecraft:oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]");
+    put(d, [2, 2, 0], "minecraft:oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]");
+    expect(of(d, "blocked_door")).toHaveLength(0);
+    put(d, [2, 1, 1], "minecraft:stone");
+    const issues = of(d, "blocked_door");
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: "warning", pos: [2, 1, 0] });
+  });
+});

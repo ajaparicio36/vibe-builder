@@ -86,6 +86,18 @@ describe("window", () => {
     expect(getKey(d, [4, 2, 0])).toBe("minecraft:glass");
   });
 
+  test("glass param swaps between full glass and panes; default is full glass", () => {
+    const d = mk();
+    value(go(d, { feature: "window", at: [1, 2, 8], facing: "outward", block: "minecraft:glass_pane", params: { width: 1, height: 1 } }));
+    expect(getKey(d, [1, 2, 8])).toBe("minecraft:glass");
+    value(go(d, { feature: "window", at: [4, 2, 8], facing: "outward", params: { width: 1, height: 1, glass: "pane" } }));
+    expect(at(d, [4, 2, 8]).id).toBe("minecraft:glass_pane");
+    value(go(d, { feature: "window", at: [6, 2, 8], facing: "outward", block: "minecraft:red_stained_glass", params: { width: 1, height: 1, glass: "pane" } }));
+    expect(at(d, [6, 2, 8]).id).toBe("minecraft:red_stained_glass_pane");
+    const e = errorOf(go(d, { feature: "window", at: [1, 4, 8], facing: "outward", block: "minecraft:tinted_glass", params: { glass: "pane" } }));
+    expect(e.code).toBe("bad_params");
+  });
+
   test("sill below the draft leaves it untouched", () => {
     const d = mk();
     const e = errorOf(go(d, { feature: "window", at: [1, 0, 8], facing: "outward", params: { sill: "@trim" } }));

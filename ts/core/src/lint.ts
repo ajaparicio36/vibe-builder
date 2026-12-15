@@ -6,7 +6,15 @@ import { facingVector } from "./rotate.js";
 import { parseState } from "./state.js";
 import type { Facing, Vec3 } from "./types.js";
 
-export type LintRule = "gravity" | "unsupported" | "half_block" | "soil" | "loose_fluid" | "detached";
+export type LintRule =
+  | "gravity"
+  | "unsupported"
+  | "half_block"
+  | "soil"
+  | "loose_fluid"
+  | "detached"
+  | "no_entrance"
+  | "blocked_door";
 
 export interface LintIssue {
   severity: "error" | "warning";
@@ -22,6 +30,12 @@ export interface LintReport {
 }
 
 const MAX_ISSUES = 100;
+/** Enclosed standing cells below this count are voids (a chimney flue, a wall gap), not a room. */
+const ROOM_MIN = 4;
+
+function isDoor(id: string): boolean {
+  return id.endsWith("_door");
+}
 
 /** Blocks that need a non-air cell directly below (registry `type` values). */
 const FLOOR_TYPES: ReadonlySet<string> = new Set([
@@ -156,6 +170,7 @@ export function lint(d: Draft, reg: Registry): LintReport {
   const [W, H, L] = d.size;
   const n = W * H * L;
   const occ = new Uint8Array(n);
+  const doorAt = new Uint8Array(n);
   const infos = new Map<string, Info>();
   const infoOf = (key: string): Info => {
     let info = infos.get(key);
@@ -172,6 +187,7 @@ export function lint(d: Draft, reg: Registry): LintReport {
   forEachCell(d, (x, y, z, key) => {
     const info = infoOf(key);
     if (!info.air) occ[idx] = 1;
+    if (isDoor(info.id)) doorAt[idx] = 1;
     if (info.interesting) cells.push({ x, y, z, info });
     idx++;
   });
@@ -281,6 +297,25 @@ export function lint(d: Draft, reg: Registry): LintReport {
       }
     }
 
+    // Blocked door: a solid block right in front of or behind the lower half.
+    if (isDoor(name) && half === "lower" && facing) {
+      const [dx, dz] = facingVector(facing);
+      const sides = [
+        [x + dx, z + dz],
+        [x - dx, z - dz],
+      ] as const;
+      for (const [sx, sz] of sides) {
+        if (solidAt(sx, y, sz) && doorAt[sx + sz * W + y * W * L] !== 1) {
+          warnings.push({
+            severity: "warning",
+            rule: "blocked_door",
+            pos: [x, y, z],
+            message: `${name} at ${at} is blocked by a block at ${posText(sx, y, sz)}. Clear that cell so the door can be walked through.`,
+          });
+        }
+      }
+    }
+
     // Loose fluid: source level 0 with air to the sides or below.
     if (info.fluid) {
       const leaks: string[] = [];
@@ -348,6 +383,71 @@ export function lint(d: Draft, reg: Registry): LintReport {
       `${c.count} block${c.count === 1 ? "" : "s"} at ${posText(...c.min)}..${posText(...c.max)} are not connected to the main structure (even diagonally). Connect them or remove them.`,
     );
   });
+
+  // No entrance: flood the outside through air and doors from every open face of the box (not the ground);
+  // standing cells (floor below, headroom above) the flood never reaches form a room nobody can walk into.
+  const reached = new Uint8Array(n);
+  let qp = 0;
+  const passable = (i: number): boolean => occ[i] !== 1 || doorAt[i] === 1;
+  for (let y = 0; y < H; y++) {
+    for (let z = 0; z < L; z++) {
+      for (let x = 0; x < W; x++) {
+        const edge = x === 0 || x === W - 1 || z === 0 || z === L - 1 || y === H - 1;
+        const i = x + z * W + y * LW;
+        if (edge && passable(i)) {
+          reached[i] = 1;
+          stack[qp++] = i;
+        }
+      }
+    }
+  }
+  while (qp > 0) {
+    const i = stack[--qp] ?? 0;
+    const x = i % W;
+    const z = Math.floor(i / W) % L;
+    const y = Math.floor(i / LW);
+    const next = [
+      x > 0 ? i - 1 : -1,
+      x < W - 1 ? i + 1 : -1,
+      z > 0 ? i - W : -1,
+      z < L - 1 ? i + W : -1,
+      y > 0 ? i - LW : -1,
+      y < H - 1 ? i + LW : -1,
+    ];
+    for (const j of next) {
+      if (j >= 0 && reached[j] === 0 && passable(j)) {
+        reached[j] = 1;
+        stack[qp++] = j;
+      }
+    }
+  }
+  let room = 0;
+  const rmin: [number, number, number] = [W, H, L];
+  const rmax: [number, number, number] = [-1, -1, -1];
+  for (let i = 0; i < n; i++) {
+    if (occ[i] === 1 || reached[i] === 1) continue;
+    const x = i % W;
+    const z = Math.floor(i / W) % L;
+    const y = Math.floor(i / LW);
+    const headroom = y + 1 < H && occ[i + LW] !== 1 && reached[i + LW] === 0;
+    if (!headroom || !solidAt(x, y - 1, z)) continue;
+    room++;
+    rmin[0] = Math.min(rmin[0], x);
+    rmin[1] = Math.min(rmin[1], y);
+    rmin[2] = Math.min(rmin[2], z);
+    rmax[0] = Math.max(rmax[0], x);
+    rmax[1] = Math.max(rmax[1], y);
+    rmax[2] = Math.max(rmax[2], z);
+  }
+  if (room >= ROOM_MIN) {
+    error(
+      "no_entrance",
+      rmin[0],
+      rmin[1],
+      rmin[2],
+      `The enclosed space at ${posText(...rmin)}..${posText(...rmax)} (${room} floor cells) has no way in: no door or opening connects it to the outside. Place a door in an outer wall at floor level (place feature door).`,
+    );
+  }
 
   return {
     errors: errors.length,
