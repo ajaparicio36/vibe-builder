@@ -3,7 +3,8 @@ import { decodeNbt, encodeNbt, nbt, type NbtCompound } from "./schem/nbt.js";
 import { formatState, parseState } from "./state.js";
 import { fail, ok, type BlockState, type OpResult, type Result, type Vec3 } from "./types.js";
 
-export const MAX_SIZE = 64;
+/** Cap for new drafts per axis [x, y, z]. */
+export const MAX_SIZE: Vec3 = [256, 192, 256];
 /** Cap for loaded drafts (.schem files, deserialized JSON); generation ops keep MAX_SIZE. */
 export const LOAD_MAX_SIZE = 256;
 
@@ -35,7 +36,7 @@ export interface BlockEntity {
 export interface Draft {
   readonly id: string; // caller-supplied; core never generates randomness
   readonly name: string;
-  readonly size: Vec3; // each 1..MAX_SIZE
+  readonly size: Vec3; // each axis 1..MAX_SIZE[axis]
   palette: Record<string, string>; // role (no "@") -> canonical state key
   /** @internal use the functions below; cell index = x + z*W + y*W*L. */
   cells: Uint16Array;
@@ -123,14 +124,15 @@ export function forEachCell(
   }
 }
 
-function checkSize(size: Vec3, maxSize: number): Result<void> {
+function checkSize(size: Vec3, maxSize: Vec3 | number): Result<void> {
   for (const [i, n] of size.entries()) {
     const axis = "xyz"[i];
+    const max = typeof maxSize === "number" ? maxSize : (maxSize[i] ?? 0);
     if (!Number.isInteger(n) || n < 1) {
-      return fail("bad_params", `size ${axis} must be an integer from 1 to ${maxSize} (got ${n}).`);
+      return fail("bad_params", `size ${axis} must be an integer from 1 to ${max} (got ${n}).`);
     }
-    if (n > maxSize) {
-      return fail("too_large", `size ${axis} is ${n}; the maximum is ${maxSize}. Split the build into parts.`);
+    if (n > max) {
+      return fail("too_large", `size ${axis} is ${n}; the maximum is ${max}. Split the build into parts.`);
     }
   }
   return ok(undefined);
@@ -157,7 +159,7 @@ export function createDraft(
   size: Vec3,
   palette: Readonly<Record<string, string>>,
   reg: Registry,
-  maxSize: number = MAX_SIZE,
+  maxSize: Vec3 | number = MAX_SIZE,
 ): Result<Draft> {
   const sz = checkSize(size, maxSize);
   if (!sz.ok) return sz;
@@ -216,6 +218,27 @@ export function resolveRef(d: Draft, ref: string, reg: Registry): Result<BlockSt
     );
   }
   return parseState(key, reg);
+}
+
+/** The box between two corners (any order), clipped to the draft, as a new draft whose origin is the box's minimum corner. */
+export function cropDraft(d: Draft, a: Vec3, b: Vec3): Result<{ draft: Draft; origin: Vec3 }> {
+  const lo = [0, 1, 2].map((i) => Math.max(0, Math.min(a[i] ?? 0, b[i] ?? 0)));
+  const hi = [0, 1, 2].map((i) => Math.min((d.size[i] ?? 1) - 1, Math.max(a[i] ?? 0, b[i] ?? 0)));
+  const [x0 = 0, y0 = 0, z0 = 0] = lo;
+  const [x1 = 0, y1 = 0, z1 = 0] = hi;
+  if (x1 < x0 || y1 < y0 || z1 < z0) return fail("out_of_bounds", "The region does not overlap the draft.");
+  const size: Vec3 = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
+  const [W, , L] = d.size;
+  const [w, h, l] = size;
+  const cells = new Uint16Array(w * h * l);
+  for (let y = 0; y < h; y++) {
+    for (let z = 0; z < l; z++) {
+      const src = x0 + (z0 + z) * W + (y0 + y) * W * L;
+      cells.set(d.cells.subarray(src, src + w), z * w + y * w * l);
+    }
+  }
+  const draft: Draft = { ...cloneDraft(d), size, cells, checkpoints: new Map(), blockEntities: new Map() };
+  return ok({ draft, origin: [x0, y0, z0] });
 }
 
 export function cloneDraft(d: Draft): Draft {

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkpoint, loadRegistry, setBlock, parseState, type Registry } from "@vibe-builder/core";
 import { afterAll, describe, expect, it } from "vitest";
-import { DraftStore, MAX_CHECKPOINTS, trimCheckpoints } from "./store.js";
+import { reviewSize } from "./finish.js";
+import { checkpointLimit, DraftStore, MAX_CHECKPOINTS, trimCheckpoints } from "./store.js";
 
 const tmp = mkdtempSync(join(tmpdir(), "vb-mcp-store-"));
 afterAll(() => {
@@ -156,5 +157,22 @@ describe("trimCheckpoints", () => {
     expect(draft.checkpoints.size).toBe(MAX_CHECKPOINTS);
     expect(draft.checkpoints.has("c0")).toBe(false);
     expect(draft.checkpoints.has("new")).toBe(true);
+  });
+});
+
+describe("size-scaled limits", () => {
+  const sized = (size: [number, number, number]): Parameters<typeof checkpointLimit>[0] =>
+    ({ size }) as unknown as Parameters<typeof checkpointLimit>[0];
+
+  it("keeps 32 checkpoints for small drafts and at least 4 for the largest", () => {
+    expect(checkpointLimit(sized([64, 64, 64]))).toBe(MAX_CHECKPOINTS);
+    expect(checkpointLimit(sized([256, 192, 256]))).toBe(5);
+    expect(checkpointLimit(sized([256, 256, 256]))).toBe(4);
+  });
+
+  it("grows the review image with the longest side", () => {
+    expect(reviewSize([64, 30, 64])).toBe(768);
+    expect(reviewSize([100, 30, 20])).toBe(1024);
+    expect(reviewSize([256, 192, 256])).toBe(1536);
   });
 });

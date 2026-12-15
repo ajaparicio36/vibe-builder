@@ -31400,7 +31400,7 @@ function gunzip(bytes) {
 }
 
 // ../core/src/draft.ts
-var MAX_SIZE = 64;
+var MAX_SIZE = [256, 192, 256];
 var LOAD_MAX_SIZE = 256;
 var AIR_ID = "minecraft:air";
 var AIR = { id: AIR_ID, props: {} };
@@ -31464,11 +31464,12 @@ function forEachCell(d, fn) {
 function checkSize(size, maxSize) {
   for (const [i, n] of size.entries()) {
     const axis = "xyz"[i];
+    const max = typeof maxSize === "number" ? maxSize : maxSize[i] ?? 0;
     if (!Number.isInteger(n) || n < 1) {
-      return fail("bad_params", `size ${axis} must be an integer from 1 to ${maxSize} (got ${n}).`);
+      return fail("bad_params", `size ${axis} must be an integer from 1 to ${max} (got ${n}).`);
     }
-    if (n > maxSize) {
-      return fail("too_large", `size ${axis} is ${n}; the maximum is ${maxSize}. Split the build into parts.`);
+    if (n > max) {
+      return fail("too_large", `size ${axis} is ${n}; the maximum is ${max}. Split the build into parts.`);
     }
   }
   return ok(void 0);
@@ -31525,6 +31526,25 @@ function resolveRef(d, ref, reg) {
     );
   }
   return parseState(key, reg);
+}
+function cropDraft(d, a, b) {
+  const lo = [0, 1, 2].map((i) => Math.max(0, Math.min(a[i] ?? 0, b[i] ?? 0)));
+  const hi = [0, 1, 2].map((i) => Math.min((d.size[i] ?? 1) - 1, Math.max(a[i] ?? 0, b[i] ?? 0)));
+  const [x0 = 0, y0 = 0, z0 = 0] = lo;
+  const [x1 = 0, y1 = 0, z1 = 0] = hi;
+  if (x1 < x0 || y1 < y0 || z1 < z0) return fail("out_of_bounds", "The region does not overlap the draft.");
+  const size = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
+  const [W, , L] = d.size;
+  const [w, h, l] = size;
+  const cells = new Uint16Array(w * h * l);
+  for (let y = 0; y < h; y++) {
+    for (let z = 0; z < l; z++) {
+      const src = x0 + (z0 + z) * W + (y0 + y) * W * L;
+      cells.set(d.cells.subarray(src, src + w), z * w + y * w * l);
+    }
+  }
+  const draft = { ...cloneDraft(d), size, cells, checkpoints: /* @__PURE__ */ new Map(), blockEntities: /* @__PURE__ */ new Map() };
+  return ok({ draft, origin: [x0, y0, z0] });
 }
 function cloneDraft(d) {
   return {
@@ -32124,8 +32144,8 @@ var REQUIRED = {
   dome: ["center", "radius"],
   arch: ["from", "to", "height"]
 };
-var MAX_RADIUS = 32;
-var MAX_HEIGHT = 64;
+var MAX_RADIUS = 128;
+var MAX_HEIGHT = 192;
 function lineCells(a, b) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const n = Math.max(Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2]));
@@ -32570,7 +32590,7 @@ function place(d, input, reg) {
     }
     if (feature === "ladder") {
       const fc = needFacing();
-      const n = intParam("length", params.length, 3, 64);
+      const n = intParam("length", params.length, 3, 192);
       if (!fc.ok) return fc;
       if (!n.ok) return n;
       for (let i = 0; i < n.value; i++) {
@@ -32581,7 +32601,7 @@ function place(d, input, reg) {
     }
     if (feature === "stairs_run") {
       const fc = needFacing();
-      const n = intParam("length", params.length, 3, 64);
+      const n = intParam("length", params.length, 3, 192);
       if (!fc.ok) return fc;
       if (!n.ok) return n;
       const [dx, dz] = facingVector(fc.value);
@@ -34724,6 +34744,12 @@ import path2 from "node:path";
 import { closeSync, mkdirSync as mkdirSync2, openSync, readFileSync as readFileSync8, unlinkSync as unlinkSync2 } from "node:fs";
 import { join as join3 } from "node:path";
 var MAX_CHECKPOINTS = 32;
+var CHECKPOINT_CELLS = 64 * 1024 * 1024;
+var MIN_CHECKPOINTS = 4;
+function checkpointLimit(d) {
+  const cells = d.size[0] * d.size[1] * d.size[2];
+  return Math.max(MIN_CHECKPOINTS, Math.min(MAX_CHECKPOINTS, Math.floor(CHECKPOINT_CELLS / cells)));
+}
 function errCode3(e) {
   return typeof e === "object" && e !== null && "code" in e && typeof e.code === "string" ? e.code : void 0;
 }
@@ -34734,13 +34760,14 @@ function isInt(v, min) {
   return typeof v === "number" && Number.isInteger(v) && v >= min;
 }
 function trimCheckpoints(d) {
+  const limit = checkpointLimit(d);
   const dropped = [];
   for (const name of d.checkpoints.keys()) {
-    if (d.checkpoints.size <= MAX_CHECKPOINTS) break;
+    if (d.checkpoints.size <= limit) break;
     d.checkpoints.delete(name);
     dropped.push(name);
   }
-  return dropped.length > 0 ? `note: a draft keeps at most ${MAX_CHECKPOINTS} checkpoints; dropped the oldest: ${dropped.join(", ")}.` : void 0;
+  return dropped.length > 0 ? `note: a draft this size keeps at most ${limit} checkpoints; dropped the oldest: ${dropped.join(", ")}.` : void 0;
 }
 var DraftStore = class {
   constructor(reg, work) {
@@ -34787,7 +34814,7 @@ var DraftStore = class {
   }
   /** Registers a draft whose id came from allocateId (e.g. a loaded schematic) and writes it. */
   add(draft) {
-    const e = { draft, editSeq: 0, reviewSeq: -1, rounds: 0 };
+    const e = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0 };
     this.mem.set(draft.id, e);
     this.save(e);
     return mok(e);
@@ -34814,14 +34841,15 @@ var DraftStore = class {
     if (typeof json !== "object" || json === null || Array.isArray(json)) return bad("expected an object.");
     const rec = json;
     const { version: version2, editSeq, reviewSeq, rounds } = rec;
+    const sectionRounds = rec["sectionRounds"] ?? 0;
     if (version2 !== 1) return bad("unsupported version.");
-    if (!isInt(editSeq, 0) || !isInt(reviewSeq, -1) || !isInt(rounds, 0)) {
-      return bad("editSeq, reviewSeq and rounds must be integers.");
+    if (!isInt(editSeq, 0) || !isInt(reviewSeq, -1) || !isInt(rounds, 0) || !isInt(sectionRounds, 0)) {
+      return bad("editSeq, reviewSeq, rounds and sectionRounds must be integers.");
     }
     const d = deserializeDraft(rec["draft"], this.reg);
     if (!d.ok) return bad(d.error.message);
     if (d.value.id !== id) return bad(`draft id "${d.value.id}" does not match the file name.`);
-    const e = { draft: d.value, editSeq, reviewSeq, rounds };
+    const e = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds };
     this.mem.set(id, e);
     return mok(e);
   }
@@ -34835,7 +34863,8 @@ var DraftStore = class {
           draft: serializeDraft(e.draft),
           editSeq: e.editSeq,
           reviewSeq: e.reviewSeq,
-          rounds: e.rounds
+          rounds: e.rounds,
+          sectionRounds: e.sectionRounds
         })
       );
       return r.ok ? void 0 : `warning: autosave failed: ${r.error.message}`;
@@ -34905,13 +34934,30 @@ var applyOps = (args, ctx) => withDraft(args, ctx, (entry) => {
   const warning = results.some((r) => r.ok) ? ctx.store.markEdited(entry) : void 0;
   return textOutput({ results }, warning);
 });
+function isVec3(v) {
+  return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isInteger(n));
+}
+function regionArg(args) {
+  const r = args["region"];
+  if (typeof r !== "object" || r === null) return void 0;
+  const { from, to } = r;
+  return isVec3(from) && isVec3(to) ? { from, to } : void 0;
+}
 function view(args, key) {
   const v = args[key];
   return typeof v === "number" ? v : void 0;
 }
 var renderHandler = (args, ctx) => withDraft(args, ctx, (entry) => {
-  const clone2 = cloneDraft(entry.draft);
+  let clone2 = cloneDraft(entry.draft);
   autoShape(clone2, ctx.reg);
+  const region = regionArg(args);
+  let origin = [0, 0, 0];
+  if (region) {
+    const c = cropDraft(clone2, region.from, region.to);
+    if (!c.ok) return errorOutput(c.error);
+    clone2 = c.value.draft;
+    origin = c.value.origin;
+  }
   const opts = { view: str(args, "view") };
   const size = view(args, "size");
   const cutY = view(args, "cutY");
@@ -34927,7 +34973,7 @@ var renderHandler = (args, ctx) => withDraft(args, ctx, (entry) => {
   return {
     content: [
       { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
-      { type: "text", text: JSON.stringify({ view: v, width, height }) }
+      { type: "text", text: JSON.stringify(region ? { view: v, width, height, origin } : { view: v, width, height }) }
     ]
   };
 });
@@ -34983,8 +35029,13 @@ var handlers = {
 
 // src/finish.ts
 var MAX_ROUNDS = 6;
+var MAX_SECTION_REVIEWS = 30;
 var REVIEW_VIEWS = ["iso_se", "iso_nw", "front", "top"];
 var REVIEW_SIZE = 768;
+function reviewSize(size) {
+  const longest = Math.max(...size);
+  return longest <= 64 ? REVIEW_SIZE : longest <= 128 ? 1024 : 1536;
+}
 var MAX_LOAD_BYTES = 32 * 1024 * 1024;
 var MAX_LISTED = 200;
 var FILE_RE = /^[A-Za-z0-9 _.()-]{1,64}$/;
@@ -35001,20 +35052,38 @@ var exportCtx = (ctx) => ctx.exportCtx;
 var pathLib2 = (x) => x.platform === "win32" ? path2.win32 : path2.posix;
 function submitForReview(args, ctx) {
   return withDraft(args, ctx, (entry) => {
-    if (entry.rounds >= MAX_ROUNDS) {
+    const region = regionArg(args);
+    if (!region && entry.rounds >= MAX_ROUNDS) {
       return fail2(
         "bad_params",
         `review cap reached (${MAX_ROUNDS} rounds): finalize the best state and report what still fails`
       );
     }
+    if (region && entry.sectionRounds >= MAX_SECTION_REVIEWS) {
+      return fail2(
+        "bad_params",
+        `section review cap reached (${MAX_SECTION_REVIEWS}): do a full review (no region) and finalize`
+      );
+    }
     autoShape(entry.draft, ctx.reg);
     const report = lint(entry.draft, ctx.reg);
-    const round = entry.rounds + 1;
+    let target = entry.draft;
+    let origin = [0, 0, 0];
+    if (region) {
+      const c = cropDraft(entry.draft, region.from, region.to);
+      if (!c.ok) return errorOutput(c.error);
+      target = c.value.draft;
+      origin = c.value.origin;
+    }
+    const inside = (p) => p[0] >= origin[0] && p[0] < origin[0] + target.size[0] && p[1] >= origin[1] && p[1] < origin[1] + target.size[1] && p[2] >= origin[2] && p[2] < origin[2] + target.size[2];
+    const issues = region ? report.issues.filter((i) => inside(i.pos)) : report.issues;
+    const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
+    const tag = region ? `s${round}` : `r${round}`;
     const files = [];
     for (const view2 of REVIEW_VIEWS) {
-      const r = render(entry.draft, ctx.reg, { view: view2, size: REVIEW_SIZE });
+      const r = render(target, ctx.reg, { view: view2, size: reviewSize(target.size) });
       if (!r.ok) return errorOutput(r.error);
-      files.push({ path: path2.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-r${round}-${view2}.png`), png: r.value.png });
+      files.push({ path: path2.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${view2}.png`), png: r.value.png });
     }
     for (const f of files) {
       const w = atomicWrite(f.path, f.png);
@@ -35026,19 +35095,28 @@ function submitForReview(args, ctx) {
     } catch (e) {
       return fail2("not_found", `cannot read prompts/critic.md: ${errMsg4(e)}`);
     }
-    entry.rounds = round;
-    entry.reviewSeq = entry.editSeq;
+    if (region) {
+      entry.sectionRounds = round;
+    } else {
+      entry.rounds = round;
+      entry.reviewSeq = entry.editSeq;
+    }
     const warning = ctx.store.save(entry);
     const images = files.map((f) => ({
       type: "image",
       data: Buffer.from(f.png).toString("base64"),
       mimeType: "image/png"
     }));
-    const { errors, warnings, issues } = report;
-    const head = textOutput({ round, maxRounds: MAX_ROUNDS, lint: { errors, warnings, issues: issues.slice(0, 50) } });
+    const errors = issues.filter((i) => i.severity === "error").length;
+    const lintOut = { errors, warnings: issues.length - errors, issues: issues.slice(0, 50) };
+    const to = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
+    const head = textOutput(
+      region ? { section: round, maxSections: MAX_SECTION_REVIEWS, origin, region: { from: origin, to }, lint: lintOut } : { round, maxRounds: MAX_ROUNDS, lint: lintOut }
+    );
     const notes = [
       `Review images:
 ${files.map((f) => f.path).join("\n")}`,
+      region ? `Section review of ${origin.join(",")}..${to.join(",")}. Coordinates in these renders are local to the section: add ${origin.join(",")} to get draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.` : void 0,
       `Brief:
 ${str2(args, "brief")}`,
       `Critic prompt:
@@ -35229,9 +35307,9 @@ function loadSchematic(args, ctx) {
     return errorOutput(r.error);
   }
   const { draft, warnings } = r.value;
-  if (draft.size.some((n) => n > MAX_SIZE)) {
+  if (draft.size.some((n, i) => n > (MAX_SIZE[i] ?? 0))) {
     release();
-    return fail2("too_large", `remix supports up to ${MAX_SIZE} per side; this schematic is ${draft.size.join("x")}`);
+    return fail2("too_large", `remix supports up to ${MAX_SIZE.join("x")}; this schematic is ${draft.size.join("x")}`);
   }
   const added = ctx.store.add(draft);
   if (!added.ok) return errorOutput(added.error);

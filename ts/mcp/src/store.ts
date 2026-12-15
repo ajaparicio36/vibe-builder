@@ -16,9 +16,20 @@ export interface Entry {
   /** -1 = never reviewed. */
   reviewSeq: number;
   rounds: number;
+  /** Section reviews (submit_for_review with a region) so far. */
+  sectionRounds: number;
 }
 
 export const MAX_CHECKPOINTS = 32;
+/** Checkpoints copy the whole grid: keep their total under ~128 MB (64M cells at 2 bytes), but always at least 4. */
+const CHECKPOINT_CELLS = 64 * 1024 * 1024;
+const MIN_CHECKPOINTS = 4;
+
+/** How many checkpoints a draft of this size keeps. */
+export function checkpointLimit(d: Draft): number {
+  const cells = d.size[0] * d.size[1] * d.size[2];
+  return Math.max(MIN_CHECKPOINTS, Math.min(MAX_CHECKPOINTS, Math.floor(CHECKPOINT_CELLS / cells)));
+}
 
 function errCode(e: unknown): string | undefined {
   return typeof e === "object" && e !== null && "code" in e && typeof e.code === "string"
@@ -34,16 +45,17 @@ function isInt(v: unknown, min: number): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= min;
 }
 
-/** Drops the oldest checkpoints beyond MAX_CHECKPOINTS; returns a note for the reply when any were dropped. */
+/** Drops the oldest checkpoints beyond checkpointLimit; returns a note for the reply when any were dropped. */
 export function trimCheckpoints(d: Draft): string | undefined {
+  const limit = checkpointLimit(d);
   const dropped: string[] = [];
   for (const name of d.checkpoints.keys()) {
-    if (d.checkpoints.size <= MAX_CHECKPOINTS) break;
+    if (d.checkpoints.size <= limit) break;
     d.checkpoints.delete(name);
     dropped.push(name);
   }
   return dropped.length > 0
-    ? `note: a draft keeps at most ${MAX_CHECKPOINTS} checkpoints; dropped the oldest: ${dropped.join(", ")}.`
+    ? `note: a draft this size keeps at most ${limit} checkpoints; dropped the oldest: ${dropped.join(", ")}.`
     : undefined;
 }
 
@@ -100,7 +112,7 @@ export class DraftStore {
 
   /** Registers a draft whose id came from allocateId (e.g. a loaded schematic) and writes it. */
   add(draft: Draft): McpResult<Entry> {
-    const e: Entry = { draft, editSeq: 0, reviewSeq: -1, rounds: 0 };
+    const e: Entry = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0 };
     this.mem.set(draft.id, e);
     this.save(e); // best effort: the caller's next save reports a persistent failure
     return mok(e);
@@ -130,14 +142,15 @@ export class DraftStore {
     if (typeof json !== "object" || json === null || Array.isArray(json)) return bad("expected an object.");
     const rec = json as Record<string, unknown>;
     const { version, editSeq, reviewSeq, rounds } = rec;
+    const sectionRounds = rec["sectionRounds"] ?? 0; // absent in drafts saved before section reviews
     if (version !== 1) return bad("unsupported version.");
-    if (!isInt(editSeq, 0) || !isInt(reviewSeq, -1) || !isInt(rounds, 0)) {
-      return bad("editSeq, reviewSeq and rounds must be integers.");
+    if (!isInt(editSeq, 0) || !isInt(reviewSeq, -1) || !isInt(rounds, 0) || !isInt(sectionRounds, 0)) {
+      return bad("editSeq, reviewSeq, rounds and sectionRounds must be integers.");
     }
     const d = deserializeDraft(rec["draft"], this.reg);
     if (!d.ok) return bad(d.error.message);
     if (d.value.id !== id) return bad(`draft id "${d.value.id}" does not match the file name.`);
-    const e: Entry = { draft: d.value, editSeq, reviewSeq, rounds };
+    const e: Entry = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds };
     this.mem.set(id, e);
     return mok(e);
   }
@@ -153,6 +166,7 @@ export class DraftStore {
           editSeq: e.editSeq,
           reviewSeq: e.reviewSeq,
           rounds: e.rounds,
+          sectionRounds: e.sectionRounds,
         }),
       );
       return r.ok ? undefined : `warning: autosave failed: ${r.error.message}`;

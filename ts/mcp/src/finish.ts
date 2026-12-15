@@ -2,9 +2,11 @@ import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "nod
 import path from "node:path";
 import {
   MAX_SIZE,
+  type Vec3,
   VERSION,
   autoShape,
   cloneDraft,
+  cropDraft,
   lint,
   materials,
   materialsMarkdown,
@@ -25,6 +27,7 @@ import { atomicWrite, isDeviceName, NAME_RE, sanitizeName } from "./files.js";
 import {
   capWarnings,
   errorOutput,
+  regionArg,
   textOutput,
   withDraft,
   type Content,
@@ -37,8 +40,16 @@ import {
 export type FinishCtx = Ctx & { exportCtx: ExportCtx };
 
 const MAX_ROUNDS = 6;
+// shortcut: a flat cap on section reviews per draft, not per section; raise it if huge builds run out
+const MAX_SECTION_REVIEWS = 30;
 const REVIEW_VIEWS = ["iso_se", "iso_nw", "front", "top"] as const satisfies readonly View[];
 const REVIEW_SIZE = 768;
+
+/** Review PNG edge in pixels: 768 up to 64 blocks, then larger so a block stays several pixels wide. */
+export function reviewSize(size: Vec3): number {
+  const longest = Math.max(...size);
+  return longest <= 64 ? REVIEW_SIZE : longest <= 128 ? 1024 : 1536;
+}
 const MAX_LOAD_BYTES = 32 * 1024 * 1024;
 const MAX_LISTED = 200;
 const FILE_RE = /^[A-Za-z0-9 _.()-]{1,64}$/;
@@ -62,20 +73,41 @@ const pathLib = (x: ExportCtx): typeof path.posix => (x.platform === "win32" ? p
 
 function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
   return withDraft(args, ctx, (entry) => {
-    if (entry.rounds >= MAX_ROUNDS) {
+    const region = regionArg(args);
+    if (!region && entry.rounds >= MAX_ROUNDS) {
       return fail(
         "bad_params",
         `review cap reached (${MAX_ROUNDS} rounds): finalize the best state and report what still fails`,
       );
     }
+    if (region && entry.sectionRounds >= MAX_SECTION_REVIEWS) {
+      return fail(
+        "bad_params",
+        `section review cap reached (${MAX_SECTION_REVIEWS}): do a full review (no region) and finalize`,
+      );
+    }
     autoShape(entry.draft, ctx.reg); // saved with the commit below, but this is not an edit
     const report = lint(entry.draft, ctx.reg);
-    const round = entry.rounds + 1;
+    let target = entry.draft;
+    let origin: Vec3 = [0, 0, 0];
+    if (region) {
+      const c = cropDraft(entry.draft, region.from, region.to);
+      if (!c.ok) return errorOutput(c.error);
+      target = c.value.draft;
+      origin = c.value.origin;
+    }
+    const inside = (p: Vec3): boolean =>
+      p[0] >= origin[0] && p[0] < origin[0] + target.size[0] &&
+      p[1] >= origin[1] && p[1] < origin[1] + target.size[1] &&
+      p[2] >= origin[2] && p[2] < origin[2] + target.size[2];
+    const issues = region ? report.issues.filter((i) => inside(i.pos)) : report.issues;
+    const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
+    const tag = region ? `s${round}` : `r${round}`;
     const files: { path: string; png: Uint8Array }[] = [];
     for (const view of REVIEW_VIEWS) {
-      const r = render(entry.draft, ctx.reg, { view, size: REVIEW_SIZE });
+      const r = render(target, ctx.reg, { view, size: reviewSize(target.size) });
       if (!r.ok) return errorOutput(r.error);
-      files.push({ path: path.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-r${round}-${view}.png`), png: r.value.png });
+      files.push({ path: path.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${view}.png`), png: r.value.png });
     }
     for (const f of files) {
       const w = atomicWrite(f.path, f.png);
@@ -87,18 +119,31 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     } catch (e) {
       return fail("not_found", `cannot read prompts/critic.md: ${errMsg(e)}`);
     }
-    entry.rounds = round;
-    entry.reviewSeq = entry.editSeq;
+    if (region) {
+      entry.sectionRounds = round;
+    } else {
+      entry.rounds = round;
+      entry.reviewSeq = entry.editSeq;
+    }
     const warning = ctx.store.save(entry);
     const images: Content[] = files.map((f) => ({
       type: "image",
       data: Buffer.from(f.png).toString("base64"),
       mimeType: "image/png",
     }));
-    const { errors, warnings, issues } = report;
-    const head = textOutput({ round, maxRounds: MAX_ROUNDS, lint: { errors, warnings, issues: issues.slice(0, 50) } });
+    const errors = issues.filter((i) => i.severity === "error").length;
+    const lintOut = { errors, warnings: issues.length - errors, issues: issues.slice(0, 50) };
+    const to: Vec3 = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
+    const head = textOutput(
+      region
+        ? { section: round, maxSections: MAX_SECTION_REVIEWS, origin, region: { from: origin, to }, lint: lintOut }
+        : { round, maxRounds: MAX_ROUNDS, lint: lintOut },
+    );
     const notes = [
       `Review images:\n${files.map((f) => f.path).join("\n")}`,
+      region
+        ? `Section review of ${origin.join(",")}..${to.join(",")}. Coordinates in these renders are local to the section: add ${origin.join(",")} to get draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.`
+        : undefined,
       `Brief:\n${str(args, "brief")}`,
       `Critic prompt:\n${critic}`,
       warning,
@@ -317,9 +362,9 @@ function loadSchematic(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     return errorOutput(r.error);
   }
   const { draft, warnings } = r.value;
-  if (draft.size.some((n) => n > MAX_SIZE)) {
+  if (draft.size.some((n, i) => n > (MAX_SIZE[i] ?? 0))) {
     release();
-    return fail("too_large", `remix supports up to ${MAX_SIZE} per side; this schematic is ${draft.size.join("x")}`);
+    return fail("too_large", `remix supports up to ${MAX_SIZE.join("x")}; this schematic is ${draft.size.join("x")}`);
   }
   const added = ctx.store.add(draft);
   if (!added.ok) return errorOutput(added.error);

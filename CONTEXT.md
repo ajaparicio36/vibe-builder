@@ -11,7 +11,7 @@ The user's sentence describing what to build, for example "a cozy spruce cabin, 
 _Avoid_: Prompt, request
 
 **Draft**:
-The editable 3D grid of blocks the plugin works on, at most 64 x 64 x 64. A draft lives only until it is finalized or discarded.
+The editable 3D grid of blocks the plugin works on, at most 256 x 192 x 256 (x, y, z). A draft lives only until it is finalized or discarded.
 _Avoid_: Project, scene
 
 **Schematic**:
@@ -43,6 +43,10 @@ _Avoid_: Edit-in-place
 **Review round**:
 One cycle of submit, render and critique. A draft gets at most 6 rounds.
 _Avoid_: Iteration, pass
+
+**Section review**:
+A review of one box of a big draft (`submit_for_review` with a `region`), with coordinates local to the box. It does not count as a review round and does not unlock finalize. A draft gets at most 30.
+_Avoid_: Partial review, chunk
 
 **Render**:
 A PNG image of a draft. A review makes four: two isometric views, a front view and a top view.

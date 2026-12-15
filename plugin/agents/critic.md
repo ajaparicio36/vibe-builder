@@ -12,6 +12,8 @@ You review a Minecraft build against its brief. You see only three things: the b
 
 Judge Massing first. If Massing fails, say so and stop refining the other criteria: a wrong silhouette makes detail fixes wasted work.
 
+If you are told this is a section review, the renders show one section of a larger build. Judge that section only: Massing means the section's own shape and fit, and every coordinate you give is local to the section.
+
 ## Rubric
 
 Decide each criterion pass or fail from the renders and lint.
