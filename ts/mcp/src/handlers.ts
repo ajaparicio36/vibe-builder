@@ -3,6 +3,7 @@ import {
   autoShape,
   checkpoint,
   cloneDraft,
+  cropDraft,
   diff,
   lint,
   listCheckpoints,
@@ -141,6 +142,18 @@ const applyOps: Handler = (args, ctx) =>
     return textOutput({ results }, warning);
   });
 
+function isVec3(v: unknown): v is Vec3 {
+  return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isInteger(n));
+}
+
+/** The optional `region` argument ({ from, to }), already schema-checked; undefined when absent. */
+export function regionArg(args: Record<string, unknown>): { from: Vec3; to: Vec3 } | undefined {
+  const r = args["region"];
+  if (typeof r !== "object" || r === null) return undefined;
+  const { from, to } = r as Record<string, unknown>;
+  return isVec3(from) && isVec3(to) ? { from, to } : undefined;
+}
+
 function view(args: Record<string, unknown>, key: string): number | undefined {
   const v = args[key];
   return typeof v === "number" ? v : undefined;
@@ -148,8 +161,16 @@ function view(args: Record<string, unknown>, key: string): number | undefined {
 
 const renderHandler: Handler = (args, ctx) =>
   withDraft(args, ctx, (entry) => {
-    const clone = cloneDraft(entry.draft);
-    autoShape(clone, ctx.reg);
+    let clone = cloneDraft(entry.draft);
+    autoShape(clone, ctx.reg); // before cropping: shapes depend on neighbours outside the region
+    const region = regionArg(args);
+    let origin: Vec3 = [0, 0, 0];
+    if (region) {
+      const c = cropDraft(clone, region.from, region.to);
+      if (!c.ok) return errorOutput(c.error);
+      clone = c.value.draft;
+      origin = c.value.origin;
+    }
     const opts: { -readonly [K in keyof RenderOptions]: RenderOptions[K] } = { view: str(args, "view") as View };
     const size = view(args, "size");
     const cutY = view(args, "cutY");
@@ -165,7 +186,7 @@ const renderHandler: Handler = (args, ctx) =>
     return {
       content: [
         { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
-        { type: "text", text: JSON.stringify({ view: v, width, height }) },
+        { type: "text", text: JSON.stringify(region ? { view: v, width, height, origin } : { view: v, width, height }) },
       ],
     };
   });

@@ -206,7 +206,7 @@ describe("round trips", () => {
   });
 
   test("a 65-wide draft survives load and serialize/deserialize", () => {
-    // Built by hand: 65 is above createDraft's MAX_SIZE of 64 but within the load limit.
+    // Built by hand: a 65-wide schematic, within the load limit.
     const data = Array.from({ length: 65 }, (_, i) => i % 2);
     const file = gzip(
       root("", [

@@ -11,7 +11,7 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 
 ## Facts you must not get wrong
 
-- Coordinates are draft-local. The origin is the minimum corner. +x is east, +y is up, +z is south. A draft is at most 64 x 64 x 64.
+- Coordinates are draft-local. The origin is the minimum corner. +x is east, +y is up, +z is south. A draft is at most 256 wide (x), 192 high (y) and 256 long (z).
 - Never write a block state from memory. Look it up with `search_blocks`, then confirm its properties with `block_info`.
 - A stair `facing` points up-slope. Use `roof` for roofs and `place` for doors, windows, stairs and lights. They set facing and halves for you.
 - Windows are full glass blocks by default. Pass `"glass": "pane"` in the window's `params` only when the brief asks for panes.
@@ -31,6 +31,19 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 9. **Export.** Offer `export_to_minecraft` for the finalized name. If it returns a list of game instances, ask the user which one, then call it again with that `instance`.
 
 Stop after 6 review rounds. The server refuses a 7th. After round 6, do not submit again: fix lint errors only, check with `lint`, then `finalize` and tell the user which criteria still fail.
+
+## Big builds in sections
+
+When the build is more than 64 blocks on any side, work in sections of at most 64 per side.
+
+1. Plan the whole massing first and make one draft at the full size.
+2. Build the sections in order: the ground floor first, then the parts above and beside it.
+3. After each section, call `submit_for_review` with that section's `region` and launch the critic with the brief, the section's PNG paths and its lint summary. Tell the critic it is a section review.
+4. The section renders use coordinates local to the section. The reply gives the section's origin: add it to every coordinate in the critic's fixes before you edit.
+5. Section reviews do not use up the 6 review rounds and do not unlock `finalize`. A draft gets at most 30 of them.
+6. When every section passes, do full reviews (no `region`) to check the whole silhouette, then finalize.
+
+Use `render` with a `region` to look at one part closely between reviews.
 
 ## Remix
 

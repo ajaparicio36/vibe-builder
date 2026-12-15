@@ -1,23 +1,23 @@
 {
   "$defs": {
     "Vec3": {
-      "description": "Integer [x, y, z] block coordinate. +x east, +y up, +z south; [0,0,0] is the draft's minimum corner. Each axis 0..63.",
+      "description": "Integer [x, y, z] block coordinate. +x east, +y up, +z south; [0,0,0] is the draft's minimum corner. x and z 0..255, y 0..191.",
       "type": "array",
       "prefixItems": [
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 63
+          "maximum": 255
         },
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 63
+          "maximum": 191
         },
         {
           "type": "integer",
           "minimum": 0,
-          "maximum": 63
+          "maximum": 255
         }
       ],
       "items": false,
@@ -107,20 +107,20 @@
                   "x": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 63,
-                    "description": "x coordinate in the draft, 0..63."
+                    "maximum": 255,
+                    "description": "x coordinate in the draft, 0..255."
                   },
                   "y": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 63,
-                    "description": "y coordinate in the draft, 0..63."
+                    "maximum": 191,
+                    "description": "y coordinate in the draft, 0..191."
                   },
                   "z": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 63,
-                    "description": "z coordinate in the draft, 0..63."
+                    "maximum": 255,
+                    "description": "z coordinate in the draft, 0..255."
                   },
                   "state": {
                     "$ref": "#/$defs/BlockRef",
@@ -252,14 +252,14 @@
                 "radius": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 32,
-                  "description": "Radius in blocks, 1..32."
+                  "maximum": 128,
+                  "description": "Radius in blocks, 1..128."
                 },
                 "height": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 64,
-                  "description": "Height in blocks, 1..64."
+                  "maximum": 192,
+                  "description": "Height in blocks, 1..192."
                 },
                 "axis": {
                   "type": "string",
@@ -409,8 +409,8 @@
                 "length": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 64,
-                  "description": "Ladder height or stairs run length in blocks, 1..64."
+                  "maximum": 192,
+                  "description": "Ladder height or stairs run length in blocks, 1..192."
                 },
                 "mount": {
                   "type": "string",
@@ -561,23 +561,23 @@
             "description": "Name for the draft."
           },
           "size": {
-            "description": "Draft size [x, y, z] in blocks, each axis 1..64.",
+            "description": "Draft size [x, y, z] in blocks: x and z 1..256, y 1..192.",
             "type": "array",
             "prefixItems": [
               {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64
+                "maximum": 256
               },
               {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64
+                "maximum": 192
               },
               {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64
+                "maximum": 256
               }
             ],
             "items": false,
@@ -626,20 +626,20 @@
                 "x": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 63,
-                  "description": "x coordinate in the draft, 0..63."
+                  "maximum": 255,
+                  "description": "x coordinate in the draft, 0..255."
                 },
                 "y": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 63,
-                  "description": "y coordinate in the draft, 0..63."
+                  "maximum": 191,
+                  "description": "y coordinate in the draft, 0..191."
                 },
                 "z": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 63,
-                  "description": "z coordinate in the draft, 0..63."
+                  "maximum": 255,
+                  "description": "z coordinate in the draft, 0..255."
                 },
                 "state": {
                   "$ref": "#/$defs/BlockRef",
@@ -822,14 +822,14 @@
               "radius": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 32,
-                "description": "Radius in blocks, 1..32."
+                "maximum": 128,
+                "description": "Radius in blocks, 1..128."
               },
               "height": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64,
-                "description": "Height in blocks, 1..64."
+                "maximum": 192,
+                "description": "Height in blocks, 1..192."
               },
               "axis": {
                 "type": "string",
@@ -993,8 +993,8 @@
               "length": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 64,
-                "description": "Ladder height or stairs run length in blocks, 1..64."
+                "maximum": 192,
+                "description": "Ladder height or stairs run length in blocks, 1..192."
               },
               "mount": {
                 "type": "string",
@@ -1145,8 +1145,8 @@
           "index": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 63,
-            "description": "Layer index along that axis, 0..63."
+            "maximum": 255,
+            "description": "Layer index along that axis, 0..255."
           }
         },
         "required": [
@@ -1230,6 +1230,10 @@
             ],
             "description": "Camera view."
           },
+          "region": {
+            "$ref": "#/$defs/Region",
+            "description": "Render only this box of the draft (a section). Coordinates in the image are local to the box: add the box's minimum corner to get draft coordinates. cutY and layerY are local too."
+          },
           "size": {
             "type": "integer",
             "minimum": 256,
@@ -1239,13 +1243,13 @@
           "cutY": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 63,
+            "maximum": 191,
             "description": "cutaway: blocks above this y are hidden."
           },
           "layerY": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 63,
+            "maximum": 191,
             "description": "layer: the y level to show."
           },
           "grid": {
@@ -1317,7 +1321,7 @@
     {
       "name": "submit_for_review",
       "group": "Finish",
-      "description": "Runs lint, renders the review views and returns them with the critic rubric so you can grade the build and list fixes. Finalize needs one of these after your last edit.",
+      "description": "Runs lint, renders the review views and returns them with the critic rubric for the critic subagent. Finalize needs a full review (no region) after your last edit. With region it is a section review: only that box is rendered and only its lint issues are listed; it does not count as the review finalize needs or against the 6-round cap, and a draft gets at most 30 section reviews.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1332,6 +1336,10 @@
             "minLength": 1,
             "maxLength": 4000,
             "description": "The user's original request, so the review can judge the build against it."
+          },
+          "region": {
+            "$ref": "#/$defs/Region",
+            "description": "Section review: the box to review, at most 64 per side works best. Coordinates in its renders are local to the box; the reply gives the box's origin to add back."
           }
         },
         "required": [

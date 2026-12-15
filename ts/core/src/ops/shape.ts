@@ -13,8 +13,8 @@ const REQUIRED = {
   arch: ["from", "to", "height"],
 } as const satisfies Record<ShapeKind, readonly (keyof ShapeParams)[]>;
 
-const MAX_RADIUS = 32;
-const MAX_HEIGHT = 64;
+const MAX_RADIUS = 128;
+const MAX_HEIGHT = 192;
 
 /** Cell list of a shape; may extend outside the draft (the caller clips). */
 type Cells = readonly Vec3[];

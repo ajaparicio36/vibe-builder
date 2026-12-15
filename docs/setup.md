@@ -46,7 +46,7 @@ Windows use full glass blocks unless your brief asks for glass panes. Every buil
 
 To change an old build, ask Claude to list your schematics and load one. This starts a new draft from that file with the review rounds reset.
 
-A draft is at most 64 x 64 x 64 blocks.
+A draft is at most 256 wide, 192 high and 256 long. For anything over 64 blocks on a side, Claude builds and reviews it in sections of up to 64, then reviews the whole build before it finalizes.
 
 ### Where files go
 

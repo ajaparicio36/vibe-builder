@@ -7,6 +7,7 @@ import {
   checkpointDraft,
   cloneDraft,
   createDraft,
+  cropDraft,
   deserializeDraft,
   draftFromGrid,
   forEachCell,
@@ -52,9 +53,12 @@ describe("createDraft", () => {
   });
 
   test("size limits", () => {
-    const big = createDraft("d", "n", [MAX_SIZE + 1, 1, 1], {}, reg);
-    expect(big.ok || big.error.code).toBe("too_large");
-    expect(createDraft("d", "n", [MAX_SIZE, MAX_SIZE, MAX_SIZE], {}, reg).ok).toBe(true);
+    expect(MAX_SIZE).toEqual([256, 192, 256]);
+    for (const big of [[257, 1, 1], [1, 193, 1], [1, 1, 257]] as const) {
+      const r = createDraft("d", "n", big, {}, reg);
+      expect(r.ok || r.error.code).toBe("too_large");
+    }
+    expect(createDraft("d", "n", MAX_SIZE, {}, reg).ok).toBe(true);
     for (const bad of [[0, 1, 1], [1, 1.5, 1], [1, 1, -2]] as const) {
       const r = createDraft("d", "n", bad, {}, reg);
       expect(r.ok || r.error.code).toBe("bad_params");
@@ -237,8 +241,8 @@ describe("loaded drafts and block entities", () => {
   const chest = { block: "minecraft:chest", id: "minecraft:chest", data: nbt.compound({ Lock: nbt.string("k") }) };
 
   test("createDraft takes a larger maxSize; deserialize accepts up to LOAD_MAX_SIZE", () => {
-    expect(createDraft("d", "n", [LOAD_MAX_SIZE, 1, 1], {}, reg).ok).toBe(false);
-    expect(createDraft("d", "n", [LOAD_MAX_SIZE, 1, 1], {}, reg, LOAD_MAX_SIZE).ok).toBe(true);
+    expect(createDraft("d", "n", [1, LOAD_MAX_SIZE, 1], {}, reg).ok).toBe(false);
+    expect(createDraft("d", "n", [1, LOAD_MAX_SIZE, 1], {}, reg, LOAD_MAX_SIZE).ok).toBe(true);
     const r = createDraft("d", "n", [LOAD_MAX_SIZE + 1, 1, 1], {}, reg, LOAD_MAX_SIZE);
     expect(!r.ok && r.error.code).toBe("too_large");
   });
@@ -283,5 +287,21 @@ describe("loaded drafts and block entities", () => {
       return ok({ changed: 1, warnings: [] });
     });
     expect(d.blockEntities.get("0,0,0")).toBe(chest);
+  });
+});
+
+describe("cropDraft", () => {
+  test("copies the box with its own origin, clips to the draft and rejects a box outside it", () => {
+    const d = mk([6, 4, 5]);
+    setBlock(d, [3, 2, 4], st("minecraft:stone"));
+    const r = cropDraft(d, [9, 3, 4], [2, 1, 2]);
+    if (!r.ok) throw new Error(r.error.message);
+    const c = r.value;
+    expect(c.origin).toEqual([2, 1, 2]);
+    expect(c.draft.size).toEqual([4, 3, 3]);
+    expect(getKey(c.draft, [1, 1, 2])).toBe("minecraft:stone");
+    expect(getKey(c.draft, [0, 0, 0])).toBe("minecraft:air");
+    const out = cropDraft(d, [10, 0, 0], [12, 1, 1]);
+    expect(!out.ok && out.error.code).toBe("out_of_bounds");
   });
 });

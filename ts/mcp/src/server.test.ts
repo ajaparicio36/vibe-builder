@@ -100,6 +100,26 @@ const tweak = (c: Client, id: string): Promise<Reply> =>
   call(c, "set_blocks", { draft: id, entries: [{ x: 0, y: 0, z: 0, state: "@wall" }] });
 
 describe("server", () => {
+  it("section reviews render only the region, keep the round count and do not unlock finalize", async () => {
+    const { client, work } = await start();
+    const d = await call(client, "new_draft", { name: "big", size: [80, 6, 6], palette: { wall: "stone" } });
+    const id = json(d)["draft"] as string;
+    await call(client, "apply_ops", { draft: id, ops: [{ op: "fill", from: [0, 0, 0], to: [79, 0, 5], block: "@wall" }] });
+    const s = await call(client, "submit_for_review", { draft: id, brief: "a long wall", region: { from: [70, 0, 0], to: [20, 5, 5] } });
+    expect(s.isError, text(s)).toBeUndefined();
+    expect(json(s)).toMatchObject({ section: 1, origin: [20, 0, 0], region: { from: [20, 0, 0], to: [70, 5, 5] } });
+    expect(text(s)).toContain("add 20,0,0 to get draft coordinates");
+    expect(readdirSync(join(work, ".vibe", "reviews")).filter((f) => f.includes("-s1-"))).toHaveLength(4);
+    const blocked = await call(client, "finalize", { draft: id, name: "big" });
+    expect(text(blocked)).toContain("call submit_for_review after your last edit");
+    const full = await call(client, "submit_for_review", { draft: id, brief: "a long wall" });
+    expect(json(full)).toMatchObject({ round: 1 });
+    const done = await call(client, "finalize", { draft: id, name: "big" });
+    expect(done.isError).toBeUndefined();
+    const r = await call(client, "render", { draft: id, view: "top", region: { from: [0, 0, 0], to: [9, 5, 5] } });
+    expect(JSON.parse(r.content[1]?.text ?? "{}")).toMatchObject({ origin: [0, 0, 0] });
+  }, 60_000);
+
   it("lists the 24 tools", async () => {
     const { client } = await start();
     const { tools } = await client.listTools();
@@ -112,7 +132,7 @@ describe("server", () => {
     const unknown = await call(client, "nope", {});
     expect(unknown.isError).toBe(true);
     expect(text(unknown)).toContain("unknown tool");
-    const big = await call(client, "new_draft", { name: "x", size: [65, 1, 1], palette: {} });
+    const big = await call(client, "new_draft", { name: "x", size: [257, 1, 1], palette: {} });
     expect(big.isError).toBe(true);
     expect(text(big)).toContain("bad_params");
   }, 30_000);

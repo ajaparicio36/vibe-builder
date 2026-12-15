@@ -144,7 +144,7 @@ export function place(d: Draft, input: PlaceInput, reg: Registry): Result<OpResu
     }
     if (feature === "ladder") {
       const fc = needFacing();
-      const n = intParam("length", params.length, 3, 64);
+      const n = intParam("length", params.length, 3, 192);
       if (!fc.ok) return fc;
       if (!n.ok) return n;
       for (let i = 0; i < n.value; i++) {
@@ -155,7 +155,7 @@ export function place(d: Draft, input: PlaceInput, reg: Registry): Result<OpResu
     }
     if (feature === "stairs_run") {
       const fc = needFacing();
-      const n = intParam("length", params.length, 3, 64);
+      const n = intParam("length", params.length, 3, 192);
       if (!fc.ok) return fc;
       if (!n.ok) return n;
       const [dx, dz] = facingVector(fc.value);

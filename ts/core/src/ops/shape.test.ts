@@ -203,7 +203,7 @@ describe("shape clipping and params", () => {
   test("bad radius, bad block", () => {
     const d = mk();
     expect(errorOf(run(d, "sphere", { center: [4, 4, 4], radius: 0 })).code).toBe("bad_params");
-    expect(errorOf(run(d, "sphere", { center: [4, 4, 4], radius: 99 })).code).toBe("bad_params");
+    expect(errorOf(run(d, "sphere", { center: [4, 4, 4], radius: 129 })).code).toBe("bad_params");
     expect(errorOf(run(d, "sphere", { center: [4, 4, 4], radius: 1 }, "nope")).code).toBe("unknown_block");
   });
 
