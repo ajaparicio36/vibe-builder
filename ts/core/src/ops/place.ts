@@ -73,6 +73,18 @@ function lightState(b: BlockState, mount: "floor" | "wall" | "ceiling", facing: 
   return ok(b);
 }
 
+/** Swaps window glass for its full-block or pane counterpart (glass <-> glass_pane, X_stained_glass <-> X_stained_glass_pane). */
+function windowGlass(d: Draft, b: BlockState, want: "block" | "pane", reg: Registry): Result<BlockState> {
+  const isPane = b.id.endsWith("glass_pane");
+  const isBlock = b.id === "minecraft:glass" || b.id.endsWith("_stained_glass");
+  if (want === "block" && isPane) return resolveBlock(d, b.id.slice(0, -"_pane".length), reg, "block");
+  if (want === "pane" && isBlock) return resolveBlock(d, `${b.id}_pane`, reg, "block");
+  if (want === "pane" && !isPane) {
+    return fail("bad_params", `params.glass "pane" needs glass or stained glass, but the window block is ${b.id}.`);
+  }
+  return ok(b);
+}
+
 /** Places a door, bed, window, ladder, stair run or light with correct states; all-or-nothing. */
 export function place(d: Draft, input: PlaceInput, reg: Registry): Result<OpResult> {
   const { feature, at } = input;
@@ -85,7 +97,9 @@ export function place(d: Draft, input: PlaceInput, reg: Registry): Result<OpResu
   const needFacing = (): Result<Facing> =>
     facing ? ok(facing) : fail("bad_params", `${feature} needs facing (north, east, south, west, outward or inward).`);
 
-  const block = resolveBlock(d, input.block ?? DEFAULT_BLOCK[feature], reg, "block");
+  const resolved = resolveBlock(d, input.block ?? DEFAULT_BLOCK[feature], reg, "block");
+  if (!resolved.ok) return resolved;
+  const block = feature === "window" ? windowGlass(d, resolved.value, params.glass ?? "block", reg) : resolved;
   if (!block.ok) return block;
   const b = block.value;
   const [x, y, z] = at;

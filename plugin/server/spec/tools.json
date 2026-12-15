@@ -398,6 +398,14 @@
                   "$ref": "#/$defs/BlockRef",
                   "description": "Window sill block or @role."
                 },
+                "glass": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "pane"
+                  ],
+                  "description": "Window: \"block\" (default) uses full glass blocks, \"pane\" uses glass panes. The window block (or @glass) is swapped for its full or pane counterpart."
+                },
                 "length": {
                   "type": "integer",
                   "minimum": 1,
@@ -973,6 +981,14 @@
               "sill": {
                 "$ref": "#/$defs/BlockRef",
                 "description": "Window: block for a sill row in the wall directly under the window."
+              },
+              "glass": {
+                "type": "string",
+                "enum": [
+                  "block",
+                  "pane"
+                ],
+                "description": "Window: \"block\" (default) uses full glass blocks, \"pane\" uses glass panes. The window block (or @glass) is swapped for its full or pane counterpart."
               },
               "length": {
                 "type": "integer",

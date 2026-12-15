@@ -42,6 +42,8 @@ What happens:
 5. On `fail`, Claude applies the fixes and submits again. A draft gets at most 6 review rounds.
 6. On `pass`, Claude finalizes. This writes the `.schem` file and a materials list. Finalize fails if the lint report has errors or if you edited after the last review.
 
+Windows use full glass blocks unless your brief asks for glass panes. Every build gets a clear entrance at ground level, and builds longer than 12 blocks on a side get at least two. Lint rejects a sealed room with no way in.
+
 To change an old build, ask Claude to list your schematics and load one. This starts a new draft from that file with the review rounds reset.
 
 A draft is at most 64 x 64 x 64 blocks.

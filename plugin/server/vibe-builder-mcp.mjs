@@ -31847,6 +31847,7 @@ var SCHEMA = {
         width: opt(INT),
         height: opt(INT),
         sill: opt(STR),
+        glass: opt(en(["block", "pane"])),
         length: opt(INT),
         mount: opt(en(["floor", "wall", "ceiling"]))
       }
@@ -32504,6 +32505,16 @@ function lightState(b, mount, facing, reg) {
   }
   return ok(b);
 }
+function windowGlass(d, b, want, reg) {
+  const isPane = b.id.endsWith("glass_pane");
+  const isBlock = b.id === "minecraft:glass" || b.id.endsWith("_stained_glass");
+  if (want === "block" && isPane) return resolveBlock(d, b.id.slice(0, -"_pane".length), reg, "block");
+  if (want === "pane" && isBlock) return resolveBlock(d, `${b.id}_pane`, reg, "block");
+  if (want === "pane" && !isPane) {
+    return fail("bad_params", `params.glass "pane" needs glass or stained glass, but the window block is ${b.id}.`);
+  }
+  return ok(b);
+}
 function place(d, input, reg) {
   const { feature, at } = input;
   const params = input.params ?? {};
@@ -32513,7 +32524,9 @@ function place(d, input, reg) {
   if (!f.ok) return f;
   const facing = f.value;
   const needFacing = () => facing ? ok(facing) : fail("bad_params", `${feature} needs facing (north, east, south, west, outward or inward).`);
-  const block = resolveBlock(d, input.block ?? DEFAULT_BLOCK[feature], reg, "block");
+  const resolved = resolveBlock(d, input.block ?? DEFAULT_BLOCK[feature], reg, "block");
+  if (!resolved.ok) return resolved;
+  const block = feature === "window" ? windowGlass(d, resolved.value, params.glass ?? "block", reg) : resolved;
   if (!block.ok) return block;
   const b = block.value;
   const [x, y, z] = at;
@@ -32970,6 +32983,10 @@ function diff(d, checkpointName, reg) {
 
 // ../core/src/lint.ts
 var MAX_ISSUES = 100;
+var ROOM_MIN = 4;
+function isDoor(id) {
+  return id.endsWith("_door");
+}
 var FLOOR_TYPES = /* @__PURE__ */ new Set([
   "minecraft:torch",
   "minecraft:redstone_torch",
@@ -33072,6 +33089,7 @@ function lint(d, reg) {
   const [W, H, L] = d.size;
   const n = W * H * L;
   const occ = new Uint8Array(n);
+  const doorAt = new Uint8Array(n);
   const infos = /* @__PURE__ */ new Map();
   const infoOf = (key) => {
     let info = infos.get(key);
@@ -33086,6 +33104,7 @@ function lint(d, reg) {
   forEachCell(d, (x, y, z, key) => {
     const info = infoOf(key);
     if (!info.air) occ[idx] = 1;
+    if (isDoor(info.id)) doorAt[idx] = 1;
     if (info.interesting) cells.push({ x, y, z, info });
     idx++;
   });
@@ -33180,6 +33199,23 @@ function lint(d, reg) {
         });
       }
     }
+    if (isDoor(name) && half === "lower" && facing) {
+      const [dx, dz] = facingVector(facing);
+      const sides = [
+        [x + dx, z + dz],
+        [x - dx, z - dz]
+      ];
+      for (const [sx, sz] of sides) {
+        if (solidAt(sx, y, sz) && doorAt[sx + sz * W + y * W * L] !== 1) {
+          warnings.push({
+            severity: "warning",
+            rule: "blocked_door",
+            pos: [x, y, z],
+            message: `${name} at ${at} is blocked by a block at ${posText(sx, y, sz)}. Clear that cell so the door can be walked through.`
+          });
+        }
+      }
+    }
     if (info.fluid) {
       const leaks = [];
       if (!solidAt(x, y - 1, z)) leaks.push("below");
@@ -33244,6 +33280,68 @@ function lint(d, reg) {
       `${c.count} block${c.count === 1 ? "" : "s"} at ${posText(...c.min)}..${posText(...c.max)} are not connected to the main structure (even diagonally). Connect them or remove them.`
     );
   });
+  const reached = new Uint8Array(n);
+  let qp = 0;
+  const passable = (i) => occ[i] !== 1 || doorAt[i] === 1;
+  for (let y = 0; y < H; y++) {
+    for (let z = 0; z < L; z++) {
+      for (let x = 0; x < W; x++) {
+        const edge = x === 0 || x === W - 1 || z === 0 || z === L - 1 || y === H - 1;
+        const i = x + z * W + y * LW;
+        if (edge && passable(i)) {
+          reached[i] = 1;
+          stack[qp++] = i;
+        }
+      }
+    }
+  }
+  while (qp > 0) {
+    const i = stack[--qp] ?? 0;
+    const x = i % W;
+    const z = Math.floor(i / W) % L;
+    const y = Math.floor(i / LW);
+    const next = [
+      x > 0 ? i - 1 : -1,
+      x < W - 1 ? i + 1 : -1,
+      z > 0 ? i - W : -1,
+      z < L - 1 ? i + W : -1,
+      y > 0 ? i - LW : -1,
+      y < H - 1 ? i + LW : -1
+    ];
+    for (const j of next) {
+      if (j >= 0 && reached[j] === 0 && passable(j)) {
+        reached[j] = 1;
+        stack[qp++] = j;
+      }
+    }
+  }
+  let room = 0;
+  const rmin = [W, H, L];
+  const rmax = [-1, -1, -1];
+  for (let i = 0; i < n; i++) {
+    if (occ[i] === 1 || reached[i] === 1) continue;
+    const x = i % W;
+    const z = Math.floor(i / W) % L;
+    const y = Math.floor(i / LW);
+    const headroom = y + 1 < H && occ[i + LW] !== 1 && reached[i + LW] === 0;
+    if (!headroom || !solidAt(x, y - 1, z)) continue;
+    room++;
+    rmin[0] = Math.min(rmin[0], x);
+    rmin[1] = Math.min(rmin[1], y);
+    rmin[2] = Math.min(rmin[2], z);
+    rmax[0] = Math.max(rmax[0], x);
+    rmax[1] = Math.max(rmax[1], y);
+    rmax[2] = Math.max(rmax[2], z);
+  }
+  if (room >= ROOM_MIN) {
+    error2(
+      "no_entrance",
+      rmin[0],
+      rmin[1],
+      rmin[2],
+      `The enclosed space at ${posText(...rmin)}..${posText(...rmax)} (${room} floor cells) has no way in: no door or opening connects it to the outside. Place a door in an outer wall at floor level (place feature door).`
+    );
+  }
   return {
     errors: errors.length,
     warnings: warnings.length,

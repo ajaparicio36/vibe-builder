@@ -14,6 +14,8 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 - Coordinates are draft-local. The origin is the minimum corner. +x is east, +y is up, +z is south. A draft is at most 64 x 64 x 64.
 - Never write a block state from memory. Look it up with `search_blocks`, then confirm its properties with `block_info`.
 - A stair `facing` points up-slope. Use `roof` for roofs and `place` for doors, windows, stairs and lights. They set facing and halves for you.
+- Windows are full glass blocks by default. Pass `"glass": "pane"` in the window's `params` only when the brief asks for panes.
+- Every building needs a clear entrance at ground level: a door or doorway, with steps or a path when it sits above the ground. A build longer than 12 blocks on a side gets at least two. Lint reports `no_entrance` (error) for a sealed room and `blocked_door` (warning) for a door with a block in front of or behind it.
 - Name blocks by role with `@wall`, `@trim`, `@roof`, `@floor`, `@accent`, `@glass`, `@light`. Roles come from the palette you give `new_draft`. To retheme later, `replace` one role's block.
 
 ## Build loop
@@ -24,7 +26,7 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 4. **Check.** Between rounds use `stats`, `slice` and `lint`. Use `diff` to see what changed since a `checkpoint`. Call `render` only through a review round, because renders are costly. Call `checkpoint` before a risky edit and `revert` to undo it.
 5. **Review.** Fix every lint error first, because each submit spends a round. Call `submit_for_review` with the user's own words as `brief`. It returns the round number, the lint summary, four absolute PNG paths and a rubric. Ignore that rubric: do not grade the build yourself.
 6. **Critic.** Launch the `vibe-builder:critic` subagent. Give it only the brief, the four absolute PNG paths and the lint summary from the tool result. Do not pass the build conversation or your own opinion of the build. Its verdict decides pass or fail, not you. If the critic cannot be launched, stop and tell the user. Never grade the build yourself.
-7. **Fix.** On `verdict: fail`, apply the numbered fix list in order. Fix Massing before anything else. Then add detail: windows, doors, trim, pillars, insets, lighting. Go back to step 4.
+7. **Fix.** On `verdict: fail`, apply the numbered fix list in order. Fix Massing before anything else. Then add detail: entrances, windows, doors, trim, pillars, insets, lighting. Go back to step 4.
 8. **Finalize.** On `verdict: pass`, call `finalize` at once with a short lowercase name. Make no edit in between: any edit, `revert` included, needs a new review. It writes `schematics/<name>.schem` and a materials list. It fails if there is a lint error or if you edited after your last review.
 9. **Export.** Offer `export_to_minecraft` for the finalized name. If it returns a list of game instances, ask the user which one, then call it again with that `instance`.
 

@@ -76,6 +76,7 @@ export interface PlaceParams {
   readonly width?: number;
   readonly height?: number;
   readonly sill?: BlockRef;
+  readonly glass?: "block" | "pane";
   readonly length?: number;
   readonly mount?: "floor" | "wall" | "ceiling";
 }
@@ -196,6 +197,7 @@ const SCHEMA = {
         width: opt(INT),
         height: opt(INT),
         sill: opt(STR),
+        glass: opt(en(["block", "pane"])),
         length: opt(INT),
         mount: opt(en(["floor", "wall", "ceiling"])),
       },
