@@ -25,6 +25,8 @@ Restart Claude Code. The plugin starts its own MCP server with Node. It needs no
 
 Run Claude Code in the folder where you want the files to go. See "Where files go" below.
 
+Plugins from this marketplace do not update on their own. To get a newer version, run `/plugin marketplace update vibe-builder`, then `/plugin update vibe-builder@vibe-builder`, and restart Claude Code.
+
 ## Build something
 
 Run the skill with a brief:
@@ -98,7 +100,17 @@ cd mod
 ./gradlew build
 ```
 
-You need a JDK 25 or newer. The jar is `mod/build/libs/vibe-builder-0.1.0.jar`. Ignore the `-sources` jar.
+On Windows PowerShell use `.\gradlew build`.
+
+You need a JDK 25 or newer, and Gradle must run on it. If the build fails with "Dependency requires at least JVM runtime version 25", Gradle found an older Java. Set `JAVA_HOME` to your JDK 25 or newer, run `./gradlew --stop`, and build again. To make it stick on Windows:
+
+```powershell
+[Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Java\jdk-25', 'User')
+```
+
+Use your JDK's real folder, then open a new terminal.
+
+The jar is `mod/build/libs/vibe-builder-0.1.0.jar`. Ignore the `-sources` jar.
 
 Copy the jar into your game's `mods/` folder, together with Fabric API. Start the game with a Fabric 26.4 profile.
 
@@ -133,7 +145,7 @@ Moving, rotating and mirroring work only before you lock. The first nudge, rotat
 
 ### Lock and build
 
-Lock the hologram with `Enter`. The mod then compares the world with the schematic. Blocks that are missing show as cyan outlines. Blocks that are wrong show in red. Correct blocks are not drawn. Hold `V` to see which block belongs where you look.
+Lock the hologram with `Enter`. The mod then compares the world with the schematic. Missing blocks show as see-through copies of the block that belongs there, for the 4096 nearest to you, and the rest show as cyan outlines until you get closer. Blocks with no normal model, such as water or invisible blocks, also show as outlines. Blocks that are wrong show in red. Correct blocks are not drawn. Hold `V` to see which block belongs where you look.
 
 The mod remembers each schematic's position, rotation, mirror, lock and layer, and restores them when you load it again.
 

@@ -2,7 +2,7 @@
 
 A client-side Fabric mod for Minecraft Java 26.4. It loads Sponge `.schem` files and helps you build them:
 
-- a hologram you can move, rotate, mirror and lock, with wrong blocks marked red
+- a hologram you can move, rotate, mirror and lock: missing blocks show as see-through copies of the right block, wrong blocks show red
 - a materials screen that shows what is still missing
 - a creative-mode paste with one level of undo
 
@@ -13,16 +13,18 @@ The mod only reads `.schem` files. It has no AI, no network code and no API key.
 - Minecraft Java 26.4
 - Fabric Loader 0.20.1 or newer
 - Fabric API 0.169.3+26.4
-- Java 25
+- Java 25 or newer
 
 ## Build
 
-No release exists yet. You need a JDK 25 or newer.
+No release exists yet. You need a JDK 25 or newer, and Gradle must run on it.
 
 ```
 cd mod
 ./gradlew build
 ```
+
+On Windows PowerShell use `.\gradlew build`. If Gradle says it needs "at least JVM runtime version 25", set `JAVA_HOME` to your JDK 25 or newer, run `./gradlew --stop`, and build again.
 
 The jar is `build/libs/vibe-builder-0.1.0.jar`. Copy it to your `mods/` folder with Fabric API. Ignore the `-sources` jar.
 
