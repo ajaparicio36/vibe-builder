@@ -170,9 +170,10 @@ describe("size-scaled limits", () => {
     expect(checkpointLimit(sized([256, 256, 256]))).toBe(4);
   });
 
-  it("grows the review image with the longest side", () => {
-    expect(reviewSize([64, 30, 64])).toBe(768);
-    expect(reviewSize([100, 30, 20])).toBe(1024);
-    expect(reviewSize([256, 192, 256])).toBe(1536);
+  it("sizes review images so a whole 64x48x64 part still gets 8 px per block", () => {
+    expect(reviewSize([15, 12, 11], "iso_se")).toBe(768);
+    expect(Math.floor((reviewSize([64, 48, 64], "iso_se") * 0.88) / 128)).toBe(8);
+    expect(reviewSize([64, 48, 64], "front")).toBe(768);
+    expect(reviewSize([256, 192, 256], "iso_se")).toBe(1536);
   });
 });

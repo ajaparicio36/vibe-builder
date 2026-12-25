@@ -13,7 +13,10 @@ import {
   readSchem,
   render,
   specPath,
+  storeys,
+  walkMap,
   writeSchem,
+  type RenderOptions,
   type View,
 } from "@vibe-builder/core";
 import {
@@ -42,13 +45,15 @@ export type FinishCtx = Ctx & { exportCtx: ExportCtx };
 const MAX_ROUNDS = 6;
 // shortcut: a flat cap on section reviews per draft, not per section; raise it if huge builds run out
 const MAX_SECTION_REVIEWS = 30;
-const REVIEW_VIEWS = ["iso_se", "iso_nw", "front", "top"] as const satisfies readonly View[];
-const REVIEW_SIZE = 768;
+const OUTSIDE_VIEWS = ["iso_se", "iso_nw", "front", "back", "side", "side_west"] as const satisfies readonly View[];
+/** Doors named in the reply and marked on the plan views. */
+const MAX_DOORS = 24;
 
-/** Review PNG edge in pixels: 768 up to 64 blocks, then larger so a block stays several pixels wide. */
-export function reviewSize(size: Vec3): number {
-  const longest = Math.max(...size);
-  return longest <= 64 ? REVIEW_SIZE : longest <= 128 ? 1024 : 1536;
+/** Longest PNG edge for a review view: enough for 8 px per block in isometrics and 10 px straight on, within 768..1536. */
+export function reviewSize([w, h, l]: Vec3, view: View): number {
+  const iso = view.startsWith("iso") || view === "cutaway";
+  const pixels = iso ? 8 * Math.max(w + l, h + (w + l) / 2) : 10 * Math.max(w, h, l);
+  return Math.min(1536, Math.max(768, Math.ceil(pixels / 0.88) + 2));
 }
 const MAX_LOAD_BYTES = 32 * 1024 * 1024;
 const MAX_LISTED = 200;
@@ -103,11 +108,23 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     const issues = region ? report.issues.filter((i) => inside(i.pos)) : report.issues;
     const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
     const tag = region ? `s${round}` : `r${round}`;
+    const to: Vec3 = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
+    const local = ([x, y, z]: Vec3): Vec3 => [x - origin[0], y - origin[1], z - origin[2]];
+    const map = walkMap(entry.draft, ctx.reg); // the whole draft: a section's roof may lie above the section
+    const doors = map.doors.filter((d) => inside(d.pos)).map((d, i) => ({ ...d, pos: local(d.pos), label: String(i + 1) }));
+    const shots: { name: string; opts: RenderOptions }[] = OUTSIDE_VIEWS.map((view) => ({ name: view, opts: { view } }));
+    shots.push({ name: "top", opts: { view: "top", marks: doors.slice(0, MAX_DOORS) } });
+    for (const floor of storeys(map, origin, to)) {
+      const y = floor - origin[1];
+      const marks = doors.slice(0, MAX_DOORS).filter((d) => Math.abs(d.pos[1] - y) <= 1);
+      // cut above head height: the walls and doors of this storey stay, its ceiling goes
+      shots.push({ name: `floor-y${floor}`, opts: { view: "cutaway", cutY: Math.min(y + 1, target.size[1] - 1), marks } });
+    }
     const files: { path: string; png: Uint8Array }[] = [];
-    for (const view of REVIEW_VIEWS) {
-      const r = render(target, ctx.reg, { view, size: reviewSize(target.size) });
+    for (const { name, opts } of shots) {
+      const r = render(target, ctx.reg, { ...opts, size: reviewSize(target.size, opts.view) });
       if (!r.ok) return errorOutput(r.error);
-      files.push({ path: path.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${view}.png`), png: r.value.png });
+      files.push({ path: path.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${name}.png`), png: r.value.png });
     }
     for (const f of files) {
       const w = atomicWrite(f.path, f.png);
@@ -126,14 +143,14 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
       entry.reviewSeq = entry.editSeq;
     }
     const warning = ctx.store.save(entry);
-    const images: Content[] = files.map((f) => ({
+    // One picture for the builder; the critic reads all of them from disk, so they are not paid for twice.
+    const images: Content[] = files.slice(0, 1).map((f) => ({
       type: "image",
       data: Buffer.from(f.png).toString("base64"),
       mimeType: "image/png",
     }));
     const errors = issues.filter((i) => i.severity === "error").length;
     const lintOut = { errors, warnings: issues.length - errors, issues: issues.slice(0, 50) };
-    const to: Vec3 = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
     const head = textOutput(
       region
         ? { section: round, maxSections: MAX_SECTION_REVIEWS, origin, region: { from: origin, to }, lint: lintOut }
@@ -144,6 +161,12 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
       region
         ? `Section review of ${origin.join(",")}..${to.join(",")}. Coordinates in these renders are local to the section: add ${origin.join(",")} to get draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.`
         : undefined,
+      doors.length > 0
+        ? `Doors, numbered as on the top and floor renders:\n${doors
+            .slice(0, MAX_DOORS)
+            .map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`)
+            .join("\n")}${doors.length > MAX_DOORS ? `\nand ${doors.length - MAX_DOORS} more` : ""}`
+        : "Doors: none",
       `Brief:\n${str(args, "brief")}`,
       `Critic prompt:\n${critic}`,
       warning,

@@ -1,11 +1,13 @@
 {
-  "iso_ne": "6194b683cfebe2afe1c7ac14dbd5552930f45767",
-  "iso_nw": "34775847093c3dc30ba3effab79fc56b182239c1",
-  "iso_se": "67b0503a4a9423954fef52c280e22b13f0d08292",
-  "iso_sw": "54a2b6aedd729309a1f4896a18f30bc01db6bd6e",
-  "top": "8c5ba48012c32fb6dd21aeed3bfd7dfd1784477f",
-  "front": "f5d2c44bcc6a7c209d2bd35eb5c7315ac8fefac7",
-  "side": "abfb02dbecce4d9f00b17a7224815ef63b0ef090",
-  "cutaway": "4905c6b7dd83f7eaec8579ee680dce6c99e7ec97",
-  "layer": "933a44bd2477bfcddb9c43d621cb6a8ce47f6052"
+  "iso_ne": "c305aed3516af64d4d61795029b5a3eb22f76d4b",
+  "iso_nw": "2988f2ba0a0fd38839e713d753932a8479568107",
+  "iso_se": "486ea9474d5248358ba196d5d4c367363150c92f",
+  "iso_sw": "e675cb41f7513fe80ab224238a7ca32db98c9247",
+  "top": "94b86b6bbd67b3da48caee61efbb834a0a49bd04",
+  "front": "9354802a3b62bd0a7bf5f737f77fa5b2a97c549c",
+  "side": "f29f567a660510bf23b48e10480971aad11ed35b",
+  "back": "f17d1333bf004af8f14b25f64a90c3c23a55aad9",
+  "side_west": "d966ab54a335e58333462e31eefdaa188703eab3",
+  "cutaway": "178795282be81eb6bd31df8cc5f47165189ee9e6",
+  "layer": "f89dd608021272f6e750ab34cd74fe830f0d43e6"
 }

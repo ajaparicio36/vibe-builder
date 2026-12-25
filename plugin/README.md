@@ -25,7 +25,7 @@ To update later, run `/plugin marketplace update vibe-builder`, then `/plugin up
 
 To change an existing schematic, ask for a remix and name it, for example: `/vibe-builder:vibe-build remix small-cabin with a dark oak palette`.
 
-Claude builds in rounds. After each round the critic grades four renders (two isometric views, front and top) plus a lint report. A build gets at most 6 full review rounds.
+Claude builds in rounds. After each round the critic grades renders of the outside, all four walls, the top and the inside of each storey, plus a lint report. A build gets at most 6 full review rounds.
 
 A draft can be up to 256 wide, 192 high and 256 long. For anything over 64 blocks on a side, Claude builds and reviews it in sections of up to 64, then reviews the whole build before it finalizes. Big builds take many more rounds, so they use a lot more of your Claude usage.
 

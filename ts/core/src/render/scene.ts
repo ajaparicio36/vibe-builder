@@ -6,7 +6,7 @@ import type { Registry } from "../registry.js";
 import { parseState } from "../state.js";
 import type { BlockState } from "../types.js";
 import type { Palette, Rgb } from "./palette.js";
-import type { Face, Projection } from "./project.js";
+import { isElevation, type Face, type Projection } from "./project.js";
 
 type Pt = readonly [number, number];
 export type ScenePrim =
@@ -240,9 +240,13 @@ export function buildScene(
   const at = (x: number, y: number, z: number): StateInfo | undefined =>
     x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= L ? undefined : infos[grid[x + z * W + y * W * L] ?? 0];
 
-  const flat = proj.view === "front" || proj.view === "side";
+  const flat = isElevation(proj.view);
+  // Elevations have no other depth cue: darken what lies further back, so recesses and overhangs read.
+  const front = Math.max(proj.depth(0, 0, 0), proj.depth(W - 1, 0, L - 1));
+  const reach = Math.max(16, proj.view === "front" || proj.view === "back" ? L : W);
+  const dim = (c: Rgb, x: number, z: number): Rgb => (flat ? scale(c, 1 - (0.35 * (front - proj.depth(x, 0, z))) / reach) : c);
   const topDown = proj.view === "top" || proj.view === "layer";
-  const edge = proj.u >= 4;
+  const edge = proj.u >= 6; // block outlines are noise on smaller blocks
   const out: ScenePrim[] = [];
   const pt = (c: readonly [number, number, number]): Pt => proj.project(c[0], c[1], c[2]);
 
@@ -272,14 +276,14 @@ export function buildScene(
             out.push({
               kind: "poly",
               points: cornersOf(face, x, y, z, x + 1, y + 1, z + 1).map(pt),
-              color: faceColor(info, face, flat),
+              color: dim(faceColor(info, face, flat), x, z),
               alpha: info.alpha,
               edge,
             });
           }
         } else if (shape.kind === "cross") {
           const [a0, b0, c0, a1, b1, c1] = shape.box.map((v, i) => [x, y, z][i % 3]! + v / 16);
-          const color = info.side;
+          const color = dim(info.side, x, z);
           if (topDown) {
             out.push({ kind: "line", from: proj.project(a0!, b1!, c0!), to: proj.project(a1!, b1!, c1!), color, alpha: info.alpha });
             out.push({ kind: "line", from: proj.project(a1!, b1!, c0!), to: proj.project(a0!, b1!, c1!), color, alpha: info.alpha });
@@ -299,7 +303,7 @@ export function buildScene(
               out.push({
                 kind: "poly",
                 points: cornersOf(face, x + b[0] / 16, y + b[1] / 16, z + b[2] / 16, x + b[3] / 16, y + b[4] / 16, z + b[5] / 16).map(pt),
-                color: faceColor(info, face, flat),
+                color: dim(faceColor(info, face, flat), x, z),
                 alpha: info.alpha,
                 edge,
               });

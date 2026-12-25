@@ -1,24 +1,36 @@
 import { fail, ok, type Result, type Vec3 } from "../types.js";
 
 export const ISO_VIEWS = ["iso_ne", "iso_nw", "iso_se", "iso_sw"] as const;
-export const ORTHO_VIEWS = ["top", "front", "side"] as const;
+export const ORTHO_VIEWS = ["top", "front", "back", "side", "side_west"] as const;
 export type IsoView = (typeof ISO_VIEWS)[number];
 export type OrthoView = (typeof ORTHO_VIEWS)[number];
 export type View = IsoView | OrthoView | "cutaway" | "layer";
+/** Straight-on view of one outside wall. */
+export const isElevation = (v: View): boolean => v === "front" || v === "back" || v === "side" || v === "side_west";
 export type Face = "up" | "down" | "north" | "south" | "east" | "west";
+
+/** A door or other 1x2 spot to outline on a plan view. */
+export interface Mark {
+  readonly pos: Vec3;
+  readonly label: string;
+}
 
 export interface RenderOptions {
   readonly view: View;
-  readonly size?: number; // 256..1536, default 768, square
+  readonly size?: number; // longest edge in pixels, 256..1536, default 768; the image is cropped to the build
   readonly cutY?: number;
   readonly layerY?: number;
   readonly grid?: boolean; // default true
   readonly labels?: boolean; // default true
+  /** Outlined on top of everything, even when a block hides them. */
+  readonly marks?: readonly Mark[];
 }
 
 export interface Projection {
   readonly view: View;
   readonly u: number; // integer pixels per block
+  readonly width: number; // image size, at most the requested size on each edge
+  readonly height: number;
   project(x: number, y: number, z: number): readonly [sx: number, sy: number];
   /** Larger = nearer the camera, for painter's sort. */
   depth(x: number, y: number, z: number): number;
@@ -41,7 +53,9 @@ const DEFS = {
   iso_ne: { sx: [-1, 0, -1], sy: [0.5, -1, -0.5], depth: [1, 1, -1], faces: ["up", "north", "east"] },
   top: { sx: [1, 0, 0], sy: [0, 0, 1], depth: [0, 1, 0], faces: ["up"] },
   front: { sx: [1, 0, 0], sy: [0, -1, 0], depth: [0, 0, 1], faces: ["south"] },
+  back: { sx: [-1, 0, 0], sy: [0, -1, 0], depth: [0, 0, -1], faces: ["north"] },
   side: { sx: [0, 0, -1], sy: [0, -1, 0], depth: [1, 0, 0], faces: ["east"] },
+  side_west: { sx: [0, 0, 1], sy: [0, -1, 0], depth: [-1, 0, 0], faces: ["west"] },
 } as const satisfies Record<IsoView | OrthoView, ViewDef>;
 
 const MARGIN_PCT = 88;
@@ -94,11 +108,15 @@ export function makeProjection(view: View, size: Vec3, imageSize: number): Resul
     );
   }
 
-  const offX = Math.floor((imageSize - spanX * u) / 2) - minX * u;
-  const offY = Math.floor((imageSize - spanY * u) / 2) - minY * u;
+  // Crop to the build: the same margin all round instead of a square canvas.
+  const margin = Math.floor((imageSize - usableOf(imageSize)) / 2);
+  const offX = margin - minX * u;
+  const offY = margin - minY * u;
   const projection: Projection = {
     view,
     u,
+    width: spanX * u + 2 * margin,
+    height: spanY * u + 2 * margin,
     project: (x, y, z) => [
       Math.round(u * dot(def.sx, x, y, z)) + offX,
       Math.round(u * dot(def.sy, x, y, z)) + offY,

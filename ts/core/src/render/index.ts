@@ -2,7 +2,7 @@ import type { Draft } from "../draft.js";
 import type { Registry } from "../registry.js";
 import { fail, ok, type Result } from "../types.js";
 import { loadPalette } from "./palette.js";
-import { makeProjection, type Projection, type RenderOptions, type View } from "./project.js";
+import { makeProjection, type Mark, type Projection, type RenderOptions, type View } from "./project.js";
 import {
   createRaster,
   drawLine,
@@ -17,7 +17,7 @@ import {
 } from "./raster.js";
 import { buildScene } from "./scene.js";
 
-export type { RenderOptions, View } from "./project.js";
+export type { Mark, RenderOptions, View } from "./project.js";
 
 export interface RenderResult {
   readonly png: Uint8Array;
@@ -26,7 +26,7 @@ export interface RenderResult {
   readonly view: View;
 }
 
-const VIEWS: readonly View[] = ["iso_ne", "iso_nw", "iso_se", "iso_sw", "top", "front", "side", "cutaway", "layer"];
+const VIEWS: readonly View[] = ["iso_ne", "iso_nw", "iso_se", "iso_sw", "top", "front", "back", "side", "side_west", "cutaway", "layer"];
 const DEFAULT_SIZE = 768;
 const MIN_SIZE = 256;
 const MAX_SIZE = 1536;
@@ -35,6 +35,7 @@ const GRID_COLOR: Rgb = [255, 255, 255];
 const GRID_ALPHA = 0.12;
 const LABEL_COLOR: Rgb = [170, 170, 170];
 const EDGE_SHADE = 0.55;
+const MARK_COLOR: Rgb = [255, 214, 0];
 
 type V3 = readonly [number, number, number];
 type Pt = readonly [number, number];
@@ -52,8 +53,8 @@ function drawGrid(r: Raster, proj: Projection, [W, , L]: V3): void {
     const [x1, y1] = proj.project(...b);
     drawLine(r, x0, y0, x1, y1, GRID_COLOR, GRID_ALPHA);
   };
-  if (proj.view === "front") return line([0, 0, 0], [W, 0, 0]);
-  if (proj.view === "side") return line([W, 0, 0], [W, 0, L]);
+  if (proj.view === "front" || proj.view === "back") return line([0, 0, 0], [W, 0, 0]);
+  if (proj.view === "side" || proj.view === "side_west") return line([W, 0, 0], [W, 0, L]);
   for (let z = 0; z <= L; z++) line([0, 0, z], [W, 0, z]);
   for (let x = 0; x <= W; x++) line([x, 0, 0], [x, 0, L]);
 }
@@ -121,10 +122,34 @@ function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number): v
       ticks("z", L, (k) => [W, 0, k], down);
       ticks("y", H, (k) => [W, k, 0], [0, 0, -1]);
       break;
+    case "back":
+      ticks("x", W, (k) => [k, 0, 0], down);
+      ticks("y", H, (k) => [W, k, 0], [1, 0, 0]);
+      break;
+    case "side_west":
+      ticks("z", L, (k) => [0, 0, k], down);
+      ticks("y", H, (k) => [0, k, 0], [0, 0, -1]);
+      break;
     default:
       ticks("x", W, (k) => [k, 0, zNear], zOut);
       ticks("z", L, (k) => [xNear, 0, k], xOut);
   }
+}
+
+/** Outline of a 1x2x1 box around the mark, 2px wide, with its label above. */
+function drawMark(r: Raster, proj: Projection, { pos: [x, y, z], label }: Mark, size: number): void {
+  const c = [0, 1].flatMap((dy) => ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([dx, dz]) => proj.project(x + dx, y + dy * 2, z + dz)));
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    for (const [a, b] of [[c[i], c[j]], [c[i + 4], c[j + 4]], [c[i], c[i + 4]]] as const) {
+      if (!a || !b) continue;
+      drawLine(r, a[0], a[1], b[0], b[1], MARK_COLOR, 1);
+      drawLine(r, a[0] + 1, a[1], b[0] + 1, b[1], MARK_COLOR, 1);
+    }
+  }
+  const scale = size >= 512 ? 2 : 1;
+  const [tx, ty] = proj.project(x + 0.5, y + 2, z + 0.5);
+  drawText(r, tx - Math.round((label.length * (GLYPH_W + 1) * scale) / 2), ty - (GLYPH_H + 6) * scale, label, MARK_COLOR, scale);
 }
 
 export function render(d: Draft, reg: Registry, opts: RenderOptions): Result<RenderResult> {
@@ -145,12 +170,15 @@ export function render(d: Draft, reg: Registry, opts: RenderOptions): Result<Ren
     cut.layerY = y.value;
   }
 
-  const p = makeProjection(view, d.size, size);
+  // A cutaway is framed on what it shows, not on the storeys it hides.
+  const shown: V3 = [d.size[0], (cut.cutY ?? d.size[1] - 1) + 1, d.size[2]];
+  const p = makeProjection(view, shown, size);
   if (!p.ok) return p;
   const proj = p.value;
 
-  const r = createRaster(size, size, BACKGROUND);
-  if (opts.grid ?? true) drawGrid(r, proj, d.size);
+  const { width, height } = proj;
+  const r = createRaster(width, height, BACKGROUND);
+  if (opts.grid ?? true) drawGrid(r, proj, shown);
   for (const prim of buildScene(d, reg, proj, cut, loadPalette())) {
     if (prim.kind === "line") {
       drawLine(r, prim.from[0], prim.from[1], prim.to[0], prim.to[1], prim.color, prim.alpha);
@@ -164,7 +192,8 @@ export function render(d: Draft, reg: Registry, opts: RenderOptions): Result<Ren
       drawLine(r, a[0], a[1], b[0], b[1], outline, prim.alpha);
     });
   }
-  if (opts.labels ?? true) drawLabels(r, proj, d.size, size);
+  for (const m of opts.marks ?? []) drawMark(r, proj, m, size);
+  if (opts.labels ?? true) drawLabels(r, proj, shown, size);
 
-  return ok({ png: encodePng(r.data, size, size), width: size, height: size, view });
+  return ok({ png: encodePng(r.data, width, height), width, height, view });
 }
