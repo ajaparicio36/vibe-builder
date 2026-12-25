@@ -14,7 +14,9 @@ The renders are cropped to the build. `front`, `back`, `side` and `side_west` ar
 
 Judge Massing first. If Massing fails, say so and stop refining the other criteria: a wrong silhouette makes detail fixes wasted work.
 
-If you are told this is a section review, the renders show one section of a larger build. Judge that section only: Massing means the section's own shape and fit, and every coordinate you give is local to the section.
+If you are told this is a section review, the renders show one part of a larger build. Judge that part only: Massing means the part's own shape and fit. Do not fail it for an entrance, a roof or a wall that belongs to another part, or for being cut open at its edge. Coordinates in every render are those of the whole draft.
+
+You may get a list of joins, where two parts of a big build meet. In a full review, look at each one in the `join-` renders and on the walls. Fail Massing when a wall, floor or roof visibly breaks, shifts or changes material there without a reason. The list is a hint: an overhang or a wing that ends at a join can be right.
 
 ## Rubric
 

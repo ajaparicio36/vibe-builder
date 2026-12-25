@@ -34,7 +34,7 @@ describe("stdio bundle", () => {
     const client = new Client({ name: "t", version: "0" });
     await client.connect(transport);
     try {
-      expect((await client.listTools()).tools).toHaveLength(24);
+      expect((await client.listTools()).tools).toHaveLength(26);
       const made = (await client.callTool({
         name: "new_draft",
         arguments: { name: "box", type: "other", size: [3, 3, 3], palette: { wall: "minecraft:stone" } },

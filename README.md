@@ -11,7 +11,7 @@ Status: usable from source. Nothing is released yet, so you build the mod yourse
 
 ## What it can build
 
-- Drafts up to 256 wide (x), 192 high (y) and 256 long (z). Anything over 64 blocks on a side is built and reviewed in sections of up to 64, then the whole build gets a final review.
+- Drafts up to 256 wide (x), 192 high (y) and 256 long (z). A new build bigger than 64 x 48 x 64 is split into parts. Each part must pass its own review, then the joins between them and the whole build are checked.
 - Every block state is checked against the 26.4 block registry, and connecting blocks (fences, panes, walls, stairs) are shaped for you.
 - Lint catches floating pieces, sand with nothing under it, torches and plants with nothing to hold them, half doors and beds, loose water, sealed rooms with no way in, and blocked doors before a build is finalized.
 - Each build has a type (house, hall, castle, tower, bridge, decoration) with its own rules. Code walks through houses and towers like a player would, and across bridges from end to end.
@@ -104,7 +104,7 @@ The plugin runs a committed bundle in `plugin/server/`. After changing anything 
 | Path | What |
 |---|---|
 | `ts/core/` | Draft grid, ops, block-state validation, auto-shaping, lint, renderer, `.schem` read and write |
-| `ts/mcp/` | MCP stdio server: the 24 tools, draft store, review, finalize, export |
+| `ts/mcp/` | MCP stdio server: the 26 tools, draft store, review, finalize, export |
 | `plugin/` | Claude Code plugin: manifest, `.mcp.json`, skill, critic agent, bundled server |
 | `mod/` | Fabric mod ([README](mod/README.md)) |
 | `spec/` | Block registry and palette for 26.4, tool schemas, prompts, test fixtures |

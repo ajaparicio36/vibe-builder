@@ -85,7 +85,7 @@ function drawBeside(r: Raster, proj: Projection, p: V3, n: V3, text: string, sca
   drawText(r, x, y, text, LABEL_COLOR, scale);
 }
 
-function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number): void {
+function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number, origin: V3): void {
   const scale = size >= 512 ? 2 : 1;
   const visible = proj.visibleFaces;
   const taken: Rect[] = [];
@@ -111,7 +111,8 @@ function drawLabels(r: Raster, proj: Projection, [W, H, L]: V3, size: number): v
   const down: V3 = [0, -1, 0];
   const ticks = (axis: "x" | "y" | "z", max: number, at: (k: number) => V3, out: V3): void => {
     // Label the centre of cell k (not the k grid line), so "x4" names the block column x=4.
-    for (let k = 0; k < max; k += 4) drawBeside(r, proj, at(k + 0.5), out, `${axis}${k}`, scale, taken);
+    const o = origin["xyz".indexOf(axis)] ?? 0;
+    for (let k = (4 - (o % 4)) % 4; k < max; k += 4) drawBeside(r, proj, at(k + 0.5), out, `${axis}${k + o}`, scale, taken);
   };
   switch (proj.view) {
     case "front":
@@ -193,7 +194,7 @@ export function render(d: Draft, reg: Registry, opts: RenderOptions): Result<Ren
     });
   }
   for (const m of opts.marks ?? []) drawMark(r, proj, m, size);
-  if (opts.labels ?? true) drawLabels(r, proj, shown, size);
+  if (opts.labels ?? true) drawLabels(r, proj, shown, size, opts.origin ?? [0, 0, 0]);
 
   return ok({ png: encodePng(r.data, width, height), width, height, view });
 }

@@ -28,10 +28,10 @@ const goodFill = {
 };
 
 describe("listTools", () => {
-  it("lists the 24 tools in tools.json order", () => {
+  it("lists the 26 tools in tools.json order", () => {
     const raw = JSON.parse(readFileSync(specPath("tools.json"), "utf8")) as { tools: { name: string }[] };
     expect(listTools().map((t) => t.name)).toEqual(raw.tools.map((t) => t.name));
-    expect(listTools()).toHaveLength(24);
+    expect(listTools()).toHaveLength(26);
   });
 
   it("trims $defs per tool", () => {

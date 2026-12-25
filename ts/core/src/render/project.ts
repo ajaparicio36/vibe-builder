@@ -24,6 +24,8 @@ export interface RenderOptions {
   readonly labels?: boolean; // default true
   /** Outlined on top of everything, even when a block hides them. */
   readonly marks?: readonly Mark[];
+  /** Where this draft sits in a bigger one: axis labels then show coordinates of the bigger one. */
+  readonly origin?: Vec3;
 }
 
 export interface Projection {

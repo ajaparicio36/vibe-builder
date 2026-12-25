@@ -6,19 +6,28 @@ import {
   VERSION,
   WHOLE_BUILD_RULES,
   autoShape,
+  autoParts,
+  checkParts,
   checklist,
   cloneDraft,
   cropDraft,
   isBuildType,
+  joinIssues,
   lint,
   materials,
   materialsMarkdown,
   readSchem,
+  partContents,
+  PART_SIZE,
   render,
   specPath,
   storeys,
   walkMap,
   writeSchem,
+  type Draft,
+  type JoinIssue,
+  type Mark,
+  type Part,
   type RenderOptions,
   type View,
 } from "@vibe-builder/core";
@@ -42,12 +51,18 @@ import {
   type ToolName,
   type ToolOutput,
 } from "./handlers.js";
+import type { Entry } from "./store.js";
 
 export type FinishCtx = Ctx & { exportCtx: ExportCtx };
 
 const MAX_ROUNDS = 6;
 // shortcut: a flat cap on section reviews per draft, not per section; raise it if huge builds run out
 const MAX_SECTION_REVIEWS = 30;
+/** Reviews per part; after that a failing part no longer holds up the rest. */
+const MAX_PART_REVIEWS = 4;
+const MAX_JOINS = 30;
+const MAX_JOIN_SHOTS = 3;
+const JOIN_MARGIN = 6;
 const OUTSIDE_VIEWS = ["iso_se", "iso_nw", "front", "back", "side", "side_west"] as const satisfies readonly View[];
 /** Doors named in the reply and marked on the plan views. */
 const MAX_DOORS = 24;
@@ -79,20 +94,113 @@ const exportCtx = (ctx: Ctx): ExportCtx => (ctx as FinishCtx).exportCtx;
 
 const pathLib = (x: ExportCtx): typeof path.posix => (x.platform === "win32" ? path.win32 : path.posix);
 
+/** What still stands between this draft and its full review; undefined when nothing does. */
+function partsLeft(entry: Entry, ctx: Ctx): string | undefined {
+  const { parts, draft } = entry;
+  if (parts.length === 0) {
+    return entry.needsParts
+      ? `this draft is bigger than one part (${PART_SIZE.join("x")}): call plan_parts, then build and review it part by part`
+      : undefined;
+  }
+  const { filled, loose } = partContents(draft, ctx.reg, parts);
+  if (loose) return `the block at ${loose.join(",")} is in no part: extend the plan with plan_parts or remove it`;
+  const open = parts.filter((p) => filled.has(p.name) && p.verdict !== "pass" && !(p.verdict === "fail" && p.reviews >= MAX_PART_REVIEWS));
+  if (open.length === 0) return undefined;
+  const why = { none: "not reviewed", pending: "reviewed, but the critic's verdict is not recorded (record_verdict)", fail: "failed its last review", pass: "" };
+  return `these parts are not done yet:\n${open.map((p) => `${p.name}: ${why[p.verdict]}`).join("\n")}`;
+}
+
+function planParts(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  return withDraft(args, ctx, (entry) => {
+    const raw = Array.isArray(args["parts"]) ? (args["parts"] as Part[]) : autoParts(entry.draft.size); // schema-checked
+    const checked = checkParts(entry.draft.size, raw);
+    if (!checked.ok) return errorOutput(checked.error);
+    // A part that did not change keeps its reviews, so replanning one corner does not restart the rest.
+    entry.parts = checked.value.map((p) => {
+      const old = entry.parts.find((o) => o.name === p.name && o.from.join() === p.from.join() && o.to.join() === p.to.join());
+      return old ?? { ...p, reviews: 0, verdict: "none" };
+    });
+    return textOutput(
+      { parts: entry.parts },
+      ctx.store.save(entry),
+      "Build the parts in this order. After each one: submit_for_review with its name as part, give the result to the critic, then record_verdict. Run the full review when every part with blocks has passed.",
+    );
+  });
+}
+
+function recordVerdict(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
+  return withDraft(args, ctx, (entry) => {
+    const name = str(args, "part");
+    const part = entry.parts.find((p) => p.name === name);
+    if (!part) return errorOutput({ code: "not_found", message: `no part "${name}"`, allowed: entry.parts.map((p) => p.name) });
+    if (part.verdict !== "pending") return fail("bad_params", `part "${name}" has no review waiting for a verdict: call submit_for_review with part "${name}" first`);
+    const verdict = args["verdict"] === "pass" ? "pass" : "fail";
+    entry.parts = entry.parts.map((p) => (p === part ? { ...p, verdict } : p));
+    const warning = ctx.store.save(entry);
+    const left = partsLeft(entry, ctx);
+    const capped = verdict === "fail" && part.reviews >= MAX_PART_REVIEWS;
+    return textOutput(
+      { part: name, verdict, reviews: part.reviews, maxReviews: MAX_PART_REVIEWS },
+      capped ? `${name} used all ${MAX_PART_REVIEWS} reviews: fix what you can, move on, and tell the user what still fails there.` : undefined,
+      left ?? "Every part is done: call submit_for_review without part for the full review.",
+      warning,
+    );
+  });
+}
+
+interface Shot {
+  readonly name: string;
+  readonly target: Draft;
+  readonly opts: RenderOptions;
+}
+
+/** Close-ups of the joins with the most findings, cropped around them. */
+function joinShots(entry: Entry, joins: readonly JoinIssue[]): Shot[] {
+  const byJoin = new Map<string, JoinIssue[]>();
+  for (const j of joins) byJoin.set(j.parts.join("-"), [...(byJoin.get(j.parts.join("-")) ?? []), j]);
+  return [...byJoin]
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, MAX_JOIN_SHOTS)
+    .flatMap(([name, found]) => {
+      const lo = (i: 0 | 1 | 2): number => Math.max(0, Math.min(...found.map((f) => f.from[i])) - JOIN_MARGIN);
+      const hi = (i: 0 | 1 | 2): number => Math.max(...found.map((f) => f.to[i])) + JOIN_MARGIN;
+      const c = cropDraft(entry.draft, [lo(0), lo(1), lo(2)], [hi(0), hi(1), hi(2)]);
+      if (!c.ok) return [];
+      const { draft, origin } = c.value;
+      return (["iso_se", "iso_nw"] as const).map((view) => ({ name: `join-${name}-${view}`, target: draft, opts: { view, origin } }));
+    });
+}
+
 function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
   return withDraft(args, ctx, (entry) => {
-    const region = regionArg(args);
+    const partName = typeof args["part"] === "string" ? args["part"] : undefined;
+    const part = entry.parts.find((p) => p.name === partName);
+    if (partName !== undefined && !part) {
+      return errorOutput({ code: "not_found", message: `no part "${partName}": call plan_parts first`, allowed: entry.parts.map((p) => p.name) });
+    }
+    if (part && args["region"] !== undefined) return fail("bad_params", "give either part or region, not both");
+    if (part && part.reviews >= MAX_PART_REVIEWS) {
+      return fail("bad_params", `part "${part.name}" used all ${MAX_PART_REVIEWS} reviews: move on and report what still fails there`);
+    }
+    const region = part ?? regionArg(args);
     if (!region && entry.rounds >= MAX_ROUNDS) {
       return fail(
         "bad_params",
         `review cap reached (${MAX_ROUNDS} rounds): finalize the best state and report what still fails`,
       );
     }
-    if (region && entry.sectionRounds >= MAX_SECTION_REVIEWS) {
+    if (region && !part && entry.sectionRounds >= MAX_SECTION_REVIEWS) {
       return fail(
         "bad_params",
         `section review cap reached (${MAX_SECTION_REVIEWS}): do a full review (no region) and finalize`,
       );
+    }
+    const { filled } = partContents(entry.draft, ctx.reg, entry.parts);
+    const empty = entry.parts.filter((p) => !filled.has(p.name)).map((p) => p.name);
+    const left = region ? undefined : partsLeft(entry, ctx);
+    if (left !== undefined) return fail("bad_params", `no full review yet: ${left}`);
+    if (part && !filled.has(part.name)) {
+      return fail("bad_params", `part "${part.name}" is empty: build it first, or skip it if nothing belongs there`);
     }
     autoShape(entry.draft, ctx.reg); // saved with the commit below, but this is not an edit
     const report = lint(entry.draft, ctx.reg, entry.type);
@@ -110,23 +218,28 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
       p[2] >= origin[2] && p[2] < origin[2] + target.size[2];
     // A section is reviewed before the rest exists, so rules about the whole build wait for the full review.
     const issues = region ? report.issues.filter((i) => inside(i.pos) && !WHOLE_BUILD_RULES.has(i.rule)) : report.issues;
-    const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
-    const tag = region ? `s${round}` : `r${round}`;
+    // A part is only compared with neighbours that are already up; the full review compares them all.
+    const joins = part
+      ? joinIssues(entry.draft, ctx.reg, entry.parts.filter((p) => p === part || p.reviews > 0)).filter((j) => j.parts.includes(part.name))
+      : region ? [] : joinIssues(entry.draft, ctx.reg, entry.parts);
+    const round = part ? part.reviews + 1 : region ? entry.sectionRounds + 1 : entry.rounds + 1;
+    const tag = part ? `part-${part.name}-${round}` : region ? `s${round}` : `r${round}`;
     const to: Vec3 = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
-    const local = ([x, y, z]: Vec3): Vec3 => [x - origin[0], y - origin[1], z - origin[2]];
     const map = walkMap(entry.draft, ctx.reg); // the whole draft: a section's roof may lie above the section
-    const doors = map.doors.filter((d) => inside(d.pos)).map((d, i) => ({ ...d, pos: local(d.pos), label: String(i + 1) }));
-    const shots: { name: string; opts: RenderOptions }[] = OUTSIDE_VIEWS.map((view) => ({ name: view, opts: { view } }));
-    shots.push({ name: "top", opts: { view: "top", marks: doors.slice(0, MAX_DOORS) } });
+    const doors = map.doors.filter((d) => inside(d.pos)).map((d, i) => ({ ...d, label: String(i + 1) }));
+    const mark = (d: (typeof doors)[number]): Mark => ({ label: d.label, pos: [d.pos[0] - origin[0], d.pos[1] - origin[1], d.pos[2] - origin[2]] });
+    const shown = doors.slice(0, MAX_DOORS);
+    const shots: Shot[] = OUTSIDE_VIEWS.map((view) => ({ name: view, target, opts: { view, origin } }));
+    shots.push({ name: "top", target, opts: { view: "top", origin, marks: shown.map(mark) } });
     for (const floor of storeys(map, origin, to)) {
-      const y = floor - origin[1];
-      const marks = doors.slice(0, MAX_DOORS).filter((d) => Math.abs(d.pos[1] - y) <= 1);
+      const marks = shown.filter((d) => Math.abs(d.pos[1] - floor) <= 1).map(mark);
       // cut above head height: the walls and doors of this storey stay, its ceiling goes
-      shots.push({ name: `floor-y${floor}`, opts: { view: "cutaway", cutY: Math.min(y + 1, target.size[1] - 1), marks } });
+      shots.push({ name: `floor-y${floor}`, target, opts: { view: "cutaway", cutY: Math.min(floor + 1, to[1]) - origin[1], origin, marks } });
     }
+    if (!region) shots.push(...joinShots(entry, joins));
     const files: { path: string; png: Uint8Array }[] = [];
-    for (const { name, opts } of shots) {
-      const r = render(target, ctx.reg, { ...opts, size: reviewSize(target.size, opts.view) });
+    for (const { name, target: t, opts } of shots) {
+      const r = render(t, ctx.reg, { ...opts, size: reviewSize(t.size, opts.view) });
       if (!r.ok) return errorOutput(r.error);
       files.push({ path: path.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${name}.png`), png: r.value.png });
     }
@@ -140,7 +253,9 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     } catch (e) {
       return fail("not_found", `cannot read prompts/critic.md: ${errMsg(e)}`);
     }
-    if (region) {
+    if (part) {
+      entry.parts = entry.parts.map((p) => (p === part ? { ...p, reviews: round, verdict: "pending" } : p));
+    } else if (region) {
       entry.sectionRounds = round;
     } else {
       entry.rounds = round;
@@ -155,22 +270,29 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     }));
     const errors = issues.filter((i) => i.severity === "error").length;
     const lintOut = { errors, warnings: issues.length - errors, issues: issues.slice(0, 50) };
+    const box = { from: origin, to };
     const head = textOutput(
-      region
-        ? { section: round, maxSections: MAX_SECTION_REVIEWS, origin, region: { from: origin, to }, lint: lintOut }
-        : { round, maxRounds: MAX_ROUNDS, lint: lintOut },
+      part
+        ? { part: part.name, review: round, maxReviews: MAX_PART_REVIEWS, region: box, lint: lintOut }
+        : region
+          ? { section: round, maxSections: MAX_SECTION_REVIEWS, region: box, lint: lintOut }
+          : { round, maxRounds: MAX_ROUNDS, lint: lintOut },
     );
     const notes = [
       `Review images:\n${files.map((f) => f.path).join("\n")}`,
       region
-        ? `Section review of ${origin.join(",")}..${to.join(",")}. Coordinates in these renders are local to the section: add ${origin.join(",")} to get draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.`
+        ? `Section review of ${origin.join(",")}..${to.join(",")}. All coordinates are draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.`
         : undefined,
+      part ? `When the critic has answered, call record_verdict for part "${part.name}".` : undefined,
       doors.length > 0
-        ? `Doors, numbered as on the top and floor renders:\n${doors
-            .slice(0, MAX_DOORS)
+        ? `Doors, numbered as on the top and floor renders:\n${shown
             .map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`)
             .join("\n")}${doors.length > MAX_DOORS ? `\nand ${doors.length - MAX_DOORS} more` : ""}`
         : "Doors: none",
+      !region && empty.length > 0 ? `Planned parts with no blocks in them: ${empty.join(", ")}. Fine if nothing belongs there.` : undefined,
+      joins.length > 0
+        ? `Joins between parts, to check:\n${joins.slice(0, MAX_JOINS).map((j) => `${j.kind}: ${j.message}`).join("\n")}${joins.length > MAX_JOINS ? `\nand ${joins.length - MAX_JOINS} more` : ""}`
+        : undefined,
       checklist(entry.type),
       `Brief:\n${str(args, "brief")}`,
       `Critic prompt:\n${critic}`,
@@ -187,7 +309,8 @@ function finalize(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
   if (!NAME_RE.test(name) || isDeviceName(name)) return fail("bad_params", `invalid schematic name "${name}"`);
   return withDraft(args, ctx, (entry) => {
     if (!(entry.rounds >= MAX_ROUNDS || entry.reviewSeq === entry.editSeq)) {
-      return fail("bad_params", "call submit_for_review after your last edit");
+      const left = partsLeft(entry, ctx);
+      return fail("bad_params", left === undefined ? "call submit_for_review after your last edit" : `not ready to finalize: ${left}`);
     }
     const clone = cloneDraft(entry.draft);
     autoShape(clone, ctx.reg);
@@ -404,9 +527,11 @@ function loadSchematic(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
 
 export const finishHandlers: Pick<
   Record<ToolName, Handler>,
-  "submit_for_review" | "finalize" | "export_to_minecraft" | "list_schematics" | "load_schematic"
+  "plan_parts" | "submit_for_review" | "record_verdict" | "finalize" | "export_to_minecraft" | "list_schematics" | "load_schematic"
 > = {
+  plan_parts: planParts,
   submit_for_review: submitForReview,
+  record_verdict: recordVerdict,
   finalize,
   export_to_minecraft: exportToMinecraft,
   list_schematics: listSchematics,
