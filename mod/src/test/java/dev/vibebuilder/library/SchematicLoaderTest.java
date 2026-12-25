@@ -199,8 +199,39 @@ class SchematicLoaderTest {
 
 	@Test
 	void oversizeDimensionRefused() throws IOException {
-		Path f = writeV3("h.schem", current, 300, 1, 1, palette("minecraft:stone"), varints(0));
-		assertTrue(failed(SchematicLoader.load(f)).contains("width"));
+		Path f = writeV3("h.schem", current, 513, 1, 1, palette("minecraft:stone"), varints(0));
+		assertTrue(failed(SchematicLoader.load(f)).contains("width 513"));
+	}
+
+	@Test
+	void maxSideLoads() throws IOException {
+		Path f = writeV3("max.schem", current, 512, 1, 512, palette("minecraft:stone"), new byte[512 * 512]);
+		assertEquals(512 * 512, loaded(SchematicLoader.load(f)).schematic().nonAirCount());
+	}
+
+	@Test
+	void shortDataRefusedBeforeAllocating() throws IOException {
+		Path f = writeV3("short.schem", current, 512, 512, 512, palette("minecraft:stone"), varints(0));
+		assertEquals("block data has at most 1 cells, expected 134217728", failed(SchematicLoader.load(f)));
+	}
+
+	@Test
+	void unpackedSizeOverQuotaRefused() throws IOException {
+		Path f = writeV3("huge.schem", current, 1, 1, 1, palette("minecraft:stone"), new byte[101 << 20]);
+		assertTrue(failed(SchematicLoader.load(f)).contains("100 MiB"));
+	}
+
+	@Test
+	void tooDeepNestingKeepsTheGenericReason() throws IOException {
+		CompoundTag root = new CompoundTag();
+		for (int i = 0; i < 600; i++) {
+			CompoundTag outer = new CompoundTag();
+			outer.put("a", root);
+			root = outer;
+		}
+		Path f = dir.resolve("deep.schem");
+		NbtIo.writeCompressed(root, f);
+		assertTrue(failed(SchematicLoader.load(f)).startsWith("could not read file: "));
 	}
 
 	@Test
