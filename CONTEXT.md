@@ -52,8 +52,12 @@ _Avoid_: Partial review, chunk
 A PNG image of a draft. A review makes two isometric views, one of each wall, a top view and a cutaway of each storey.
 _Avoid_: Screenshot, preview
 
+**Build type**:
+What a draft is: house, hall, castle, tower, bridge, decoration or other. It picks the lint rules and the checklist the critic uses.
+_Avoid_: Category, preset
+
 **Lint**:
-Automatic checks on a draft. Rules are `gravity`, `unsupported`, `half_block`, `soil`, `loose_fluid`, `detached`, `no_entrance` and `blocked_door`. Errors block finalize.
+Automatic checks on a draft. Rules are `gravity`, `unsupported`, `half_block`, `soil`, `loose_fluid`, `detached`, `no_entrance` and `blocked_door`, plus the ones for a build type: `no_interior`, `unreachable_room`, `dark_storey`, `no_way_up` and `broken_deck`. Errors block finalize.
 _Avoid_: Validation
 
 **Critic**:

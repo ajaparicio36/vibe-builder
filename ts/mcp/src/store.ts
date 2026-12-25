@@ -3,7 +3,9 @@ import { join } from "node:path";
 import {
   createDraft,
   deserializeDraft,
+  isBuildType,
   serializeDraft,
+  type BuildType,
   type Draft,
   type Registry,
   type Vec3,
@@ -18,6 +20,8 @@ export interface Entry {
   rounds: number;
   /** Section reviews (submit_for_review with a region) so far. */
   sectionRounds: number;
+  /** What is being built; picks the lint rules and the critic checklist. */
+  type: BuildType;
 }
 
 export const MAX_CHECKPOINTS = 32;
@@ -95,7 +99,7 @@ export class DraftStore {
     }
   }
 
-  create(name: string, size: Vec3, palette: Record<string, string>): McpResult<Entry> {
+  create(name: string, size: Vec3, palette: Record<string, string>, type: BuildType = "other"): McpResult<Entry> {
     const id = this.allocateId(name);
     if (!id.ok) return id;
     const d = createDraft(id.value, name, size, palette, this.reg);
@@ -107,12 +111,12 @@ export class DraftStore {
       }
       return mfail(d.error.code, d.error.message, d.error.allowed);
     }
-    return this.add(d.value);
+    return this.add(d.value, type);
   }
 
   /** Registers a draft whose id came from allocateId (e.g. a loaded schematic) and writes it. */
-  add(draft: Draft): McpResult<Entry> {
-    const e: Entry = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0 };
+  add(draft: Draft, type: BuildType = "other"): McpResult<Entry> {
+    const e: Entry = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0, type };
     this.mem.set(draft.id, e);
     this.save(e); // best effort: the caller's next save reports a persistent failure
     return mok(e);
@@ -150,7 +154,8 @@ export class DraftStore {
     const d = deserializeDraft(rec["draft"], this.reg);
     if (!d.ok) return bad(d.error.message);
     if (d.value.id !== id) return bad(`draft id "${d.value.id}" does not match the file name.`);
-    const e: Entry = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds };
+    const type = isBuildType(rec["type"]) ? rec["type"] : "other"; // absent in drafts saved before build types
+    const e: Entry = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds, type };
     this.mem.set(id, e);
     return mok(e);
   }
@@ -167,6 +172,7 @@ export class DraftStore {
           reviewSeq: e.reviewSeq,
           rounds: e.rounds,
           sectionRounds: e.sectionRounds,
+          type: e.type,
         }),
       );
       return r.ok ? undefined : `warning: autosave failed: ${r.error.message}`;

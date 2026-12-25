@@ -11,16 +11,27 @@ const SOLID = 1;
 const CLIMB = 2;
 /** Fences and walls: they block, but nobody steps up onto them. */
 const TALL = 3;
+/** Trapdoors: open, and part of the ladder when they sit on top of one. */
+const HATCH = 4;
+/** Flag on SOLID: natural ground, so its surface at the edge of a draft counts as outside. */
+const SOIL = 8;
 
 const CLIMB_RE = /:(ladder|vine|scaffolding|water|twisting_vines(_plant)?|weeping_vines(_plant)?|cave_vines(_plant)?)$/;
 const OPEN_RE =
-  /(_door|trapdoor|_fence_gate|torch|lantern|_chain|:chain|_sign|_button|:lever|_banner|candle|flower_pot|:potted_\w+|tripwire(_hook)?|cobweb|lightning_rod|end_rod|:light|:structure_void)$/;
+  /(_door|_fence_gate|torch|lantern|_chain|:chain|_sign|_button|:lever|_banner|candle|flower_pot|:potted_\w+|tripwire(_hook)?|cobweb|lightning_rod|end_rod|:light|:structure_void)$/;
+const HATCH_RE = /_trapdoor$/;
+const SOIL_RE =
+  /:(grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|dirt_path|farmland|sand|red_sand|gravel|mud|moss_block|snow_block)$/;
+const LIGHT_RE =
+  /(torch|lantern|glowstone|shroomlight|froglight|campfire|end_rod|:light|:lava|:fire|:beacon|glow_lichen)$/;
 const TALL_RE = /(_fence|_wall)$/;
 
 function kindOf(key: string, reg: Registry): number {
   const id = keyId(key);
   if (isAirKey(key, reg)) return OPEN;
   if (CLIMB_RE.test(id)) return CLIMB;
+  if (HATCH_RE.test(id)) return HATCH;
+  if (SOIL_RE.test(id)) return SOLID | SOIL;
   if (OPEN_RE.test(id)) return OPEN;
   if (TALL_RE.test(id)) return TALL;
   const boxes = shapeBoxes(key, reg, loadShapes());
@@ -40,6 +51,16 @@ export interface Door {
 export interface WalkMap {
   readonly size: Vec3;
   readonly doors: readonly Door[];
+  readonly lights: readonly Vec3[];
+  /** Blocks a walker. */
+  solid(x: number, y: number, z: number): boolean;
+  /** Open to a walker: air, doors, ladders, small decorations. */
+  free(x: number, y: number, z: number): boolean;
+  climb(x: number, y: number, z: number): boolean;
+  /** Natural ground such as grass or sand. */
+  soil(x: number, y: number, z: number): boolean;
+  /** One above the topmost solid block of the draft. */
+  readonly top: number;
   /** Two open cells to stand in, on something solid or on a climbable. */
   stand(x: number, y: number, z: number): boolean;
   /** Something solid (leaves excepted) is overhead. */
@@ -50,31 +71,52 @@ export function walkMap(d: Draft, reg: Registry): WalkMap {
   const [W, H, L] = d.size;
   const kinds = new Uint8Array(W * H * L);
   const roof = new Int16Array(W * L).fill(-1); // topmost solid, non-leaf cell per column
-  const byKey = new Map<string, { kind: number; roof: boolean; door: { facing: string; id: string } | undefined }>();
+  const byKey = new Map<string, { kind: number; roof: boolean; light: boolean; door: { facing: string; id: string } | undefined }>();
   const doors: Door[] = [];
+  const lights: Vec3[] = [];
+  let top = 0;
   let i = 0;
   forEachCell(d, (x, y, z, key) => {
     let info = byKey.get(key);
     if (!info) {
       const kind = kindOf(key, reg);
       const id = keyId(key);
-      const s = id.endsWith("_door") ? parseState(key, reg) : undefined;
-      const lower = s?.ok === true && s.value.props["half"] === "lower" ? { facing: s.value.props["facing"] ?? "north", id } : undefined;
-      info = { kind, roof: kind === SOLID && !id.endsWith("_leaves"), door: lower };
+      const s = parseState(key, reg);
+      const props = s.ok ? s.value.props : {};
+      const lower = id.endsWith("_door") && props["half"] === "lower" ? { facing: props["facing"] ?? "north", id } : undefined;
+      const light = LIGHT_RE.test(id) ? props["lit"] !== "false" : props["lit"] === "true" && /(candle|redstone_lamp|copper_bulb)$/.test(id);
+      info = { kind, roof: (kind & SOLID) === SOLID && kind !== TALL && !id.endsWith("_leaves"), light, door: lower };
       byKey.set(key, info);
     }
     kinds[i++] = info.kind;
-    if (info.roof) roof[x + z * W] = y; // y only grows
+    if (info.roof) {
+      roof[x + z * W] = y; // y only grows
+      top = y + 1;
+    }
+    if (info.light) lights.push([x, y, z]);
     if (info.door) doors.push({ pos: [x, y, z], ...info.door });
   });
   const kind = (x: number, y: number, z: number): number =>
     y < 0 ? SOLID : x < 0 || z < 0 || x >= W || z >= L || y >= H ? OPEN : (kinds[x + z * W + y * W * L] ?? OPEN);
-  const free = (k: number): boolean => k === OPEN || k === CLIMB;
+  const free = (x: number, y: number, z: number): boolean => {
+    const k = kind(x, y, z);
+    return k === OPEN || k === CLIMB || k === HATCH;
+  };
+  const climb = (x: number, y: number, z: number): boolean => {
+    const k = kind(x, y, z);
+    return k === CLIMB || (k === HATCH && kind(x, y - 1, z) === CLIMB);
+  };
   return {
     size: d.size,
     doors,
+    lights,
+    top,
+    free,
+    climb,
+    solid: (x, y, z) => !free(x, y, z),
+    soil: (x, y, z) => (kind(x, y, z) & SOIL) !== 0,
     stand: (x, y, z) =>
-      free(kind(x, y, z)) && free(kind(x, y + 1, z)) && (kind(x, y - 1, z) === SOLID || kind(x, y, z) === CLIMB),
+      free(x, y, z) && free(x, y + 1, z) && ((kind(x, y - 1, z) & ~SOIL) === SOLID || climb(x, y, z)),
     covered: (x, y, z) => x >= 0 && z >= 0 && x < W && z < L && (roof[x + z * W] ?? -1) > y,
   };
 }

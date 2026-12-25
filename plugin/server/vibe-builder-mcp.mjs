@@ -6775,7 +6775,7 @@ var require_core2 = __commonJS({
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
         if (!errors || errors.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
+        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text2, msg) => text2 + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -26357,7 +26357,7 @@ var require_core$3 = /* @__PURE__ */ __commonJSMin(((exports) => {
     }
     errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
       if (!errors || errors.length === 0) return "No errors";
-      return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
+      return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text2, msg) => text2 + separator + msg);
     }
     $dataMetaSchema(metaSchema, keywordsJsonPointers) {
       const rules = this.RULES.all;
@@ -30989,10 +30989,10 @@ function checkProps(id, def, given) {
   }
   return ok({ id, props: { ...def.default, ...given } });
 }
-function parseState(text, reg) {
-  const m = STATE_RE.exec(text);
+function parseState(text2, reg) {
+  const m = STATE_RE.exec(text2);
   if (!m) {
-    return fail("bad_syntax", `Cannot parse block "${text}". Write ns:id[key=value,...], e.g. minecraft:oak_stairs[facing=north].`);
+    return fail("bad_syntax", `Cannot parse block "${text2}". Write ns:id[key=value,...], e.g. minecraft:oak_stairs[facing=north].`);
   }
   const id = `${m[1] ?? "minecraft"}:${m[2] ?? ""}`;
   const def = reg.def(id);
@@ -31010,9 +31010,9 @@ function parseState(text, reg) {
     for (const tok of body.split(",")) {
       const [k, v, ...rest] = tok.split("=").map((s) => s.trim());
       if (!k || !v || rest.length > 0) {
-        return fail("bad_syntax", `Bad property "${tok.trim()}" in "${text}". Use key=value pairs separated by commas.`);
+        return fail("bad_syntax", `Bad property "${tok.trim()}" in "${text2}". Use key=value pairs separated by commas.`);
       }
-      if (k in given) return fail("bad_syntax", `Duplicate property "${k}" in "${text}".`);
+      if (k in given) return fail("bad_syntax", `Duplicate property "${k}" in "${text2}".`);
       given[k] = v;
     }
   }
@@ -31476,10 +31476,10 @@ function checkSize(size, maxSize) {
 }
 function normalizePalette(palette, reg) {
   const out = {};
-  for (const [rawRole, text] of Object.entries(palette)) {
+  for (const [rawRole, text2] of Object.entries(palette)) {
     const role = rawRole.startsWith("@") ? rawRole.slice(1) : rawRole;
     if (role === "") return fail("bad_params", "Palette role names must not be empty.");
-    const s = parseState(text, reg);
+    const s = parseState(text2, reg);
     if (!s.ok) return fail(s.error.code, `Palette @${role}: ${s.error.message}`, s.error.allowed);
     out[role] = formatState(s.value, reg);
   }
@@ -31513,9 +31513,9 @@ function draftFromGrid(id, name, size, states2, slots, blockEntities, reg) {
   return ok({ ...d, blockEntities });
 }
 function resolveRef(d, ref, reg) {
-  const text = ref.trim();
-  if (!text.startsWith("@")) return parseState(text, reg);
-  const role = text.slice(1);
+  const text2 = ref.trim();
+  if (!text2.startsWith("@")) return parseState(text2, reg);
+  const role = text2.slice(1);
   const key = Object.hasOwn(d.palette, role) ? d.palette[role] : void 0;
   if (key === void 0) {
     const roles = Object.keys(d.palette);
@@ -31610,10 +31610,10 @@ function encodeBlockEntities(m) {
   );
   return Buffer.from(encodeNbt("", root)).toString("base64");
 }
-function decodeBlockEntities(text, size) {
+function decodeBlockEntities(text2, size) {
   const bad = (why) => fail("bad_params", `blockEntities: ${why}`);
-  if (typeof text !== "string") return bad("expected a base64 string.");
-  const dec = decodeNbt(new Uint8Array(Buffer.from(text, "base64")));
+  if (typeof text2 !== "string") return bad("expected a base64 string.");
+  const dec = decodeNbt(new Uint8Array(Buffer.from(text2, "base64")));
   if (!dec.ok) return bad(dec.error.message);
   const out = /* @__PURE__ */ new Map();
   for (const [key, v] of Object.entries(dec.value.root.value)) {
@@ -32068,10 +32068,10 @@ function fill(d, input, reg) {
     return ok({ changed, warnings: [] });
   });
 }
-function listedProps(text) {
-  const open2 = text.indexOf("[");
-  if (text.trim().startsWith("@") || open2 < 0) return {};
-  const body = text.slice(open2 + 1, text.lastIndexOf("]"));
+function listedProps(text2) {
+  const open2 = text2.indexOf("[");
+  if (text2.trim().startsWith("@") || open2 < 0) return {};
+  const body = text2.slice(open2 + 1, text2.lastIndexOf("]"));
   const out = {};
   for (const tok of body.split(",")) {
     const [k, v] = tok.split("=").map((s) => s.trim());
@@ -32441,12 +32441,12 @@ function roof(d, input, reg) {
   for (const b of [stairs, slabRes, roofRole]) if (b?.ok) mine.add(b.value.id);
   return transact(d, (work) => {
     let changed = 0;
-    let outside = 0;
+    let outside2 = 0;
     let blocked = 0;
     for (const cell of cells) {
       if (cell.kind === "wall" && !wall.ok) continue;
       if (!inBounds(work, cell.p)) {
-        outside++;
+        outside2++;
         continue;
       }
       if (!mine.has(getBlock(work, cell.p).id)) {
@@ -32463,7 +32463,7 @@ function roof(d, input, reg) {
     }
     const [W, H, L] = work.size;
     const warnings = [];
-    if (outside > 0) warnings.push(`${outside} overhang cells fall outside the draft (size ${W}x${H}x${L}) and were skipped.`);
+    if (outside2 > 0) warnings.push(`${outside2} overhang cells fall outside the draft (size ${W}x${H}x${L}) and were skipped.`);
     if (blocked > 0) warnings.push(`${blocked} roof cells were skipped because the cell holds a non-roof block (walls are never overwritten).`);
     return ok({ changed, warnings });
   });
@@ -32961,7 +32961,7 @@ function slice(d, axis, index, reg) {
   }
   const rowCount = axis === "y" ? L : H;
   const colCount = axis === "z" ? W : axis === "x" ? L : W;
-  const grid = [];
+  const grid2 = [];
   const freq = /* @__PURE__ */ new Map();
   for (let r = 0; r < rowCount; r++) {
     const row = [];
@@ -32970,7 +32970,7 @@ function slice(d, axis, index, reg) {
       row.push(key);
       if (!isAirKey(key, reg)) freq.set(key, (freq.get(key) ?? 0) + 1);
     }
-    grid.push(row);
+    grid2.push(row);
   }
   const ranked = [...freq].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const charOf = /* @__PURE__ */ new Map();
@@ -32978,7 +32978,7 @@ function slice(d, axis, index, reg) {
   const overflow = ranked.length - SLICE_CHARS.length;
   const lines = [
     `slice ${axis}=${index} of ${W}x${H}x${L} | ${ORIENTATION[axis]}`,
-    ...grid.map((row) => row.map((key) => charOf.get(key) ?? ".").join("")),
+    ...grid2.map((row) => row.map((key) => charOf.get(key) ?? ".").join("")),
     ...ranked.slice(0, SLICE_CHARS.length).map(([key], i) => `${SLICE_CHARS[i]} = ${key}`),
     ...overflow > 0 ? [`? = ${overflow} more states (slice the draft smaller)`] : []
   ];
@@ -33001,415 +33001,8 @@ function diff(d, checkpointName, reg) {
   return ok({ changed, bbox: toRegion(bounds), sample });
 }
 
-// ../core/src/lint.ts
-var MAX_ISSUES = 100;
-var ROOM_MIN = 4;
-function isDoor(id) {
-  return id.endsWith("_door");
-}
-var FLOOR_TYPES = /* @__PURE__ */ new Set([
-  "minecraft:torch",
-  "minecraft:redstone_torch",
-  "minecraft:standing_sign",
-  "minecraft:redstone_wire",
-  "minecraft:rail",
-  "minecraft:powered_rail",
-  "minecraft:detector_rail",
-  "minecraft:wool_carpet",
-  "minecraft:carpet",
-  "minecraft:mossy_carpet",
-  "minecraft:pressure_plate",
-  "minecraft:weighted_pressure_plate"
-]);
-var VEGETATION_TYPES = /* @__PURE__ */ new Set([
-  "minecraft:sapling",
-  "minecraft:flower",
-  "minecraft:tall_grass",
-  // short_grass and fern
-  "minecraft:bush",
-  "minecraft:double_plant",
-  "minecraft:tall_flower"
-]);
-var WALL_TYPES = /* @__PURE__ */ new Set([
-  "minecraft:wall_torch",
-  "minecraft:redstone_wall_torch",
-  "minecraft:wall_sign",
-  "minecraft:ladder"
-]);
-var SOIL_TAG = {
-  vegetation: "supports_vegetation",
-  crops: "supports_crops",
-  cactus: "supports_cactus",
-  sugar_cane: "supports_sugar_cane"
-};
-var SOIL_NAME = {
-  vegetation: "dirt, grass_block, podzol, moss or similar",
-  crops: "farmland",
-  cactus: "sand or red_sand",
-  sugar_cane: "dirt, grass_block, sand or similar"
-};
-var FACINGS2 = ["north", "east", "south", "west"];
-function soilKind(type, id, tags) {
-  if (VEGETATION_TYPES.has(type)) return "vegetation";
-  if (tags.includes("minecraft:crops")) return "crops";
-  if (id === "minecraft:cactus") return "cactus";
-  if (id === "minecraft:sugar_cane") return "sugar_cane";
-  return null;
-}
-function classify(key, reg) {
-  const id = keyId(key);
-  const def = reg.def(id);
-  const type = def?.type ?? "";
-  const parsed = parseState(key, reg);
-  const props = parsed.ok ? parsed.value.props : {};
-  const air = isAirKey(key, reg);
-  const soil = air ? null : soilKind(type, id, def?.tags ?? []);
-  const falling = FALLING_TYPES.includes(type);
-  const floor = FLOOR_TYPES.has(type) || soil !== null;
-  const wall = WALL_TYPES.has(type);
-  const mount = type === "minecraft:button" || type === "minecraft:lever";
-  const lantern = type.endsWith("lantern");
-  const fluid = type === "minecraft:liquid" && props["level"] === "0";
-  const paired = props["half"] === "lower" || props["half"] === "upper" || props["part"] !== void 0;
-  return {
-    air,
-    id,
-    props,
-    falling,
-    floor,
-    wall,
-    mount,
-    lantern,
-    fluid,
-    soil,
-    interesting: !air && (falling || floor || wall || mount || lantern || fluid || paired)
-  };
-}
-var tagCache = /* @__PURE__ */ new WeakMap();
-function tagSet(reg, tag) {
-  let perReg = tagCache.get(reg);
-  if (!perReg) {
-    perReg = /* @__PURE__ */ new Map();
-    tagCache.set(reg, perReg);
-  }
-  let set = perReg.get(tag);
-  if (!set) {
-    set = new Set(reg.byTag(tag));
-    perReg.set(tag, set);
-  }
-  return set;
-}
-function asFacing(v) {
-  return FACINGS2.find((f) => f === v);
-}
-function posText(x, y, z) {
-  return `${x},${y},${z}`;
-}
-function lint(d, reg) {
-  const [W, H, L] = d.size;
-  const n = W * H * L;
-  const occ = new Uint8Array(n);
-  const doorAt = new Uint8Array(n);
-  const infos = /* @__PURE__ */ new Map();
-  const infoOf = (key) => {
-    let info = infos.get(key);
-    if (!info) {
-      info = classify(key, reg);
-      infos.set(key, info);
-    }
-    return info;
-  };
-  const cells = [];
-  let idx = 0;
-  forEachCell(d, (x, y, z, key) => {
-    const info = infoOf(key);
-    if (!info.air) occ[idx] = 1;
-    if (isDoor(info.id)) doorAt[idx] = 1;
-    if (info.interesting) cells.push({ x, y, z, info });
-    idx++;
-  });
-  const solidAt = (x, y, z) => {
-    if (x < 0 || x >= W || z < 0 || z >= L || y >= H) return false;
-    if (y < 0) return true;
-    return occ[x + z * W + y * W * L] === 1;
-  };
-  const errors = [];
-  const warnings = [];
-  const error2 = (rule, x, y, z, message) => {
-    errors.push({ severity: "error", rule, pos: [x, y, z], message });
-  };
-  for (const { x, y, z, info } of cells) {
-    const at = posText(x, y, z);
-    const name = info.id;
-    if (info.falling && !solidAt(x, y - 1, z)) {
-      error2(
-        "gravity",
-        x,
-        y,
-        z,
-        `${name} at ${at} will fall: nothing below it. Place a solid block at ${posText(x, y - 1, z)} or replace it with a non-falling block.`
-      );
-    }
-    const half = info.props["half"];
-    let support = null;
-    if (info.floor && half !== "upper") support = { cell: [x, y - 1, z], where: "below" };
-    else if (info.lantern) {
-      support = info.props["hanging"] === "true" ? { cell: [x, y + 1, z], where: "above (hanging)" } : { cell: [x, y - 1, z], where: "below" };
-    } else if (info.wall || info.mount) {
-      const facing2 = asFacing(info.props["facing"]);
-      const face = info.props["face"];
-      if (info.mount && face === "floor") support = { cell: [x, y - 1, z], where: "below" };
-      else if (info.mount && face === "ceiling") support = { cell: [x, y + 1, z], where: "above" };
-      else if (facing2) {
-        const [dx, dz] = facingVector(facing2);
-        support = { cell: [x - dx, y, z - dz], where: `behind (opposite of facing=${facing2})` };
-      }
-    }
-    if (support && !solidAt(...support.cell)) {
-      error2(
-        "unsupported",
-        x,
-        y,
-        z,
-        `${name} at ${at} has no supporting block ${support.where} at ${posText(...support.cell)}. Add a block there or move it.`
-      );
-    }
-    if (half === "lower" || half === "upper") {
-      const other = getKey(d, [x, y + (half === "lower" ? 1 : -1), z]);
-      const o = infoOf(other);
-      const want = half === "lower" ? "upper" : "lower";
-      if (o.id !== name || o.props["half"] !== want) {
-        error2(
-          "half_block",
-          x,
-          y,
-          z,
-          `${name} ${half} half at ${at} is missing its ${want} half at ${posText(x, y + (half === "lower" ? 1 : -1), z)}. Place the matching ${want} half there or remove this block.`
-        );
-      }
-    }
-    const part = info.props["part"];
-    const facing = asFacing(info.props["facing"]);
-    if ((part === "foot" || part === "head") && facing) {
-      const [dx, dz] = facingVector(facing);
-      const s = part === "foot" ? 1 : -1;
-      const ox = x + s * dx;
-      const oz = z + s * dz;
-      const o = infoOf(getKey(d, [ox, y, oz]));
-      const want = part === "foot" ? "head" : "foot";
-      if (o.id !== name || o.props["part"] !== want || o.props["facing"] !== facing) {
-        error2(
-          "half_block",
-          x,
-          y,
-          z,
-          `${name} ${part} at ${at} is missing its ${want} at ${posText(ox, y, oz)} (same facing=${facing}). Place the ${want} there or remove this block.`
-        );
-      }
-    }
-    if (info.soil && half !== "upper" && y > 0 && solidAt(x, y - 1, z)) {
-      const below = keyId(getKey(d, [x, y - 1, z]));
-      const ok2 = tagSet(reg, SOIL_TAG[info.soil]).has(below) || below === name;
-      if (!ok2) {
-        warnings.push({
-          severity: "warning",
-          rule: "soil",
-          pos: [x, y, z],
-          message: `${name} at ${at} is on ${below}, which cannot grow it. Put ${SOIL_NAME[info.soil]} at ${posText(x, y - 1, z)} (or accept it as decoration).`
-        });
-      }
-    }
-    if (isDoor(name) && half === "lower" && facing) {
-      const [dx, dz] = facingVector(facing);
-      const sides = [
-        [x + dx, z + dz],
-        [x - dx, z - dz]
-      ];
-      for (const [sx, sz] of sides) {
-        if (solidAt(sx, y, sz) && doorAt[sx + sz * W + y * W * L] !== 1) {
-          warnings.push({
-            severity: "warning",
-            rule: "blocked_door",
-            pos: [x, y, z],
-            message: `${name} at ${at} is blocked by a block at ${posText(sx, y, sz)}. Clear that cell so the door can be walked through.`
-          });
-        }
-      }
-    }
-    if (info.fluid) {
-      const leaks = [];
-      if (!solidAt(x, y - 1, z)) leaks.push("below");
-      for (const f of FACINGS2) {
-        const [dx, dz] = facingVector(f);
-        if (!solidAt(x + dx, y, z + dz)) leaks.push(f);
-      }
-      if (leaks.length > 0) {
-        error2(
-          "loose_fluid",
-          x,
-          y,
-          z,
-          `${name} source at ${at} is open to air (${leaks.join(", ")}) and will flow. Wall it in with solid blocks or remove it.`
-        );
-      }
-    }
-  }
-  const visited = new Uint8Array(n);
-  const stack = new Int32Array(n);
-  const comps = [];
-  const LW = W * L;
-  for (let start = 0; start < n; start++) {
-    if (occ[start] !== 1 || visited[start] === 1) continue;
-    visited[start] = 1;
-    let sp = 0;
-    stack[sp++] = start;
-    const comp = { count: 0, min: [W, H, L], max: [-1, -1, -1] };
-    while (sp > 0) {
-      const i = stack[--sp] ?? 0;
-      const x = i % W;
-      const z = Math.floor(i / W) % L;
-      const y = Math.floor(i / LW);
-      comp.count++;
-      comp.min = [Math.min(comp.min[0], x), Math.min(comp.min[1], y), Math.min(comp.min[2], z)];
-      comp.max = [Math.max(comp.max[0], x), Math.max(comp.max[1], y), Math.max(comp.max[2], z)];
-      for (let ny = Math.max(0, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
-        for (let nz = Math.max(0, z - 1); nz <= Math.min(L - 1, z + 1); nz++) {
-          for (let nx = Math.max(0, x - 1); nx <= Math.min(W - 1, x + 1); nx++) {
-            const j = nx + nz * W + ny * LW;
-            if (occ[j] === 1 && visited[j] === 0) {
-              visited[j] = 1;
-              stack[sp++] = j;
-            }
-          }
-        }
-      }
-    }
-    comps.push(comp);
-  }
-  let largest = 0;
-  comps.forEach((c, i) => {
-    if (c.count > (comps[largest]?.count ?? 0)) largest = i;
-  });
-  comps.forEach((c, i) => {
-    if (i === largest) return;
-    error2(
-      "detached",
-      c.min[0],
-      c.min[1],
-      c.min[2],
-      `${c.count} block${c.count === 1 ? "" : "s"} at ${posText(...c.min)}..${posText(...c.max)} are not connected to the main structure (even diagonally). Connect them or remove them.`
-    );
-  });
-  const reached = new Uint8Array(n);
-  let qp = 0;
-  const passable = (i) => occ[i] !== 1 || doorAt[i] === 1;
-  for (let y = 0; y < H; y++) {
-    for (let z = 0; z < L; z++) {
-      for (let x = 0; x < W; x++) {
-        const edge = x === 0 || x === W - 1 || z === 0 || z === L - 1 || y === H - 1;
-        const i = x + z * W + y * LW;
-        if (edge && passable(i)) {
-          reached[i] = 1;
-          stack[qp++] = i;
-        }
-      }
-    }
-  }
-  while (qp > 0) {
-    const i = stack[--qp] ?? 0;
-    const x = i % W;
-    const z = Math.floor(i / W) % L;
-    const y = Math.floor(i / LW);
-    const next = [
-      x > 0 ? i - 1 : -1,
-      x < W - 1 ? i + 1 : -1,
-      z > 0 ? i - W : -1,
-      z < L - 1 ? i + W : -1,
-      y > 0 ? i - LW : -1,
-      y < H - 1 ? i + LW : -1
-    ];
-    for (const j of next) {
-      if (j >= 0 && reached[j] === 0 && passable(j)) {
-        reached[j] = 1;
-        stack[qp++] = j;
-      }
-    }
-  }
-  let room = 0;
-  const rmin = [W, H, L];
-  const rmax = [-1, -1, -1];
-  for (let i = 0; i < n; i++) {
-    if (occ[i] === 1 || reached[i] === 1) continue;
-    const x = i % W;
-    const z = Math.floor(i / W) % L;
-    const y = Math.floor(i / LW);
-    const headroom = y + 1 < H && occ[i + LW] !== 1 && reached[i + LW] === 0;
-    if (!headroom || !solidAt(x, y - 1, z)) continue;
-    room++;
-    rmin[0] = Math.min(rmin[0], x);
-    rmin[1] = Math.min(rmin[1], y);
-    rmin[2] = Math.min(rmin[2], z);
-    rmax[0] = Math.max(rmax[0], x);
-    rmax[1] = Math.max(rmax[1], y);
-    rmax[2] = Math.max(rmax[2], z);
-  }
-  if (room >= ROOM_MIN) {
-    error2(
-      "no_entrance",
-      rmin[0],
-      rmin[1],
-      rmin[2],
-      `The enclosed space at ${posText(...rmin)}..${posText(...rmax)} (${room} floor cells) has no way in: no door or opening connects it to the outside. Place a door in an outer wall at floor level (place feature door).`
-    );
-  }
-  return {
-    errors: errors.length,
-    warnings: warnings.length,
-    issues: [...errors, ...warnings].slice(0, MAX_ISSUES)
-  };
-}
-
-// ../core/src/render/palette.ts
+// ../core/src/render/scene.ts
 import { readFileSync as readFileSync3 } from "node:fs";
-var HEX = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
-function isRecord5(v) {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-function rgb(v, where) {
-  const m = typeof v === "string" ? HEX.exec(v) : null;
-  if (!m) throw new Error(`corrupt palette: ${where} is not #rrggbb`);
-  return [parseInt(m[1] ?? "0", 16), parseInt(m[2] ?? "0", 16), parseInt(m[3] ?? "0", 16)];
-}
-function parsePalette(raw, file) {
-  if (!isRecord5(raw) || !isRecord5(raw["colors"])) {
-    throw new Error(`corrupt palette ${file}: expected { colors }`);
-  }
-  const map = /* @__PURE__ */ new Map();
-  for (const [id, e] of Object.entries(raw["colors"])) {
-    if (!isRecord5(e)) throw new Error(`corrupt palette ${file}: bad entry ${id}`);
-    const alpha = e["alpha"];
-    if (alpha !== void 0 && typeof alpha !== "number") {
-      throw new Error(`corrupt palette ${file}: ${id}.alpha is not a number`);
-    }
-    const colors = {
-      top: rgb(e["top"], `${id}.top`),
-      side: rgb(e["side"], `${id}.side`),
-      bottom: rgb(e["bottom"], `${id}.bottom`)
-    };
-    map.set(id, alpha === void 0 ? colors : { ...colors, alpha });
-  }
-  return map;
-}
-var cache2 = /* @__PURE__ */ new Map();
-function loadPalette(version2 = "26.4") {
-  if (!/^[0-9a-z.]+$/.test(version2)) throw new Error(`bad palette version: ${version2}`);
-  const file = specPath(`palette-${version2}.json`);
-  const hit = cache2.get(file);
-  if (hit) return hit;
-  const palette = parsePalette(JSON.parse(readFileSync3(file, "utf8")), file);
-  cache2.set(file, palette);
-  return palette;
-}
 
 // ../core/src/render/project.ts
 var isElevation = (v) => v === "front" || v === "back" || v === "side" || v === "side_west";
@@ -33484,130 +33077,7 @@ function makeProjection(view2, size, imageSize) {
   return ok(projection);
 }
 
-// ../core/src/render/raster.ts
-var import_pngjs = __toESM(require_png(), 1);
-function createRaster(width, height, bg) {
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = bg[0];
-    data[i + 1] = bg[1];
-    data[i + 2] = bg[2];
-    data[i + 3] = 255;
-  }
-  return { width, height, data };
-}
-function shade(c, f) {
-  return [Math.round(c[0] * f), Math.round(c[1] * f), Math.round(c[2] * f)];
-}
-function blendPixel(r, x, y, color, alpha = 1) {
-  if (x < 0 || y < 0 || x >= r.width || y >= r.height) return;
-  const i = (y * r.width + x) * 4;
-  for (let k = 0; k < 3; k++) {
-    const dst = r.data[i + k];
-    r.data[i + k] = Math.round(dst + (color[k] - dst) * alpha);
-  }
-}
-function fillPolygon(r, points, color, alpha = 1) {
-  if (points.length < 3) return;
-  const pts = points.map(([x, y]) => [Math.round(x), Math.round(y)]);
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const [, y] of pts) {
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-  for (let y = Math.max(minY, 0); y < Math.min(maxY, r.height); y++) {
-    const yc = y + 0.5;
-    let xl = Infinity;
-    let xr = -Infinity;
-    for (let i = 0; i < pts.length; i++) {
-      const [x0, y0] = pts[i];
-      const [x1, y1] = pts[(i + 1) % pts.length];
-      if (y0 === y1 || yc < Math.min(y0, y1) || yc >= Math.max(y0, y1)) continue;
-      const x = x0 + (yc - y0) * (x1 - x0) / (y1 - y0);
-      if (x < xl) xl = x;
-      if (x > xr) xr = x;
-    }
-    if (xl > xr) continue;
-    const end = Math.min(Math.ceil(xr - 0.5), r.width);
-    for (let x = Math.max(Math.ceil(xl - 0.5), 0); x < end; x++) blendPixel(r, x, y, color, alpha);
-  }
-}
-function drawLine(r, x0, y0, x1, y1, color, alpha = 1) {
-  let x = Math.round(x0);
-  let y = Math.round(y0);
-  const xe = Math.round(x1);
-  const ye = Math.round(y1);
-  const dx = Math.abs(xe - x);
-  const dy = -Math.abs(ye - y);
-  const sx = x < xe ? 1 : -1;
-  const sy = y < ye ? 1 : -1;
-  let err = dx + dy;
-  for (; ; ) {
-    blendPixel(r, x, y, color, alpha);
-    if (x === xe && y === ye) return;
-    const e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      x += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      y += sy;
-    }
-  }
-}
-var GLYPH_W = 5;
-var GLYPH_H = 7;
-var FONT = {
-  "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["11111", "00010", "00100", "00010", "00001", "10001", "01110"],
-  "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-  "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-  "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-  "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-  W: ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
-  x: ["00000", "00000", "10001", "01010", "00100", "01010", "10001"],
-  y: ["00000", "00000", "10001", "10001", "01111", "00001", "01110"],
-  z: ["00000", "00000", "11111", "00010", "00100", "01000", "11111"],
-  " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
-};
-function drawText(r, x, y, text, color, scale2 = 1) {
-  let cx = x;
-  for (const ch of text) {
-    const glyph = FONT[ch];
-    if (glyph === void 0) continue;
-    for (let gy = 0; gy < GLYPH_H; gy++) {
-      for (let gx = 0; gx < GLYPH_W; gx++) {
-        if (glyph[gy]?.[gx] !== "1") continue;
-        for (let sy = 0; sy < scale2; sy++) {
-          for (let sx = 0; sx < scale2; sx++) {
-            blendPixel(r, cx + gx * scale2 + sx, y + gy * scale2 + sy, color);
-          }
-        }
-      }
-    }
-    cx += (GLYPH_W + 1) * scale2;
-  }
-}
-function encodePng(rgba, w, h) {
-  const data = Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength);
-  const out = import_pngjs.PNG.sync.write(
-    { width: w, height: h, data },
-    { colorType: 6, inputColorType: 6, bitDepth: 8, inputHasAlpha: true, deflateLevel: 6, filterType: 0 }
-  );
-  return new Uint8Array(out);
-}
-
 // ../core/src/render/scene.ts
-import { readFileSync as readFileSync4 } from "node:fs";
 var MAGENTA = [255, 0, 255];
 var INVISIBLE = /* @__PURE__ */ new Set([
   "minecraft:light",
@@ -33615,7 +33085,7 @@ var INVISIBLE = /* @__PURE__ */ new Set([
   "minecraft:structure_void",
   "minecraft:moving_piston"
 ]);
-function isRecord6(v) {
+function isRecord5(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function isBox(v) {
@@ -33623,16 +33093,16 @@ function isBox(v) {
 }
 function parseShapes(raw) {
   const bad = (what) => new Error(`corrupt spec/shapes.json: ${what}`);
-  if (!isRecord6(raw) || !isRecord6(raw["shapes"]) || !Array.isArray(raw["blocks"])) {
+  if (!isRecord5(raw) || !isRecord5(raw["shapes"]) || !Array.isArray(raw["blocks"])) {
     throw bad("expected { shapes, blocks }");
   }
   const shapes = /* @__PURE__ */ new Map();
   for (const [name, def] of Object.entries(raw["shapes"])) {
-    if (!isRecord6(def) || !Array.isArray(def["parts"])) throw bad(`shape ${name}`);
+    if (!isRecord5(def) || !Array.isArray(def["parts"])) throw bad(`shape ${name}`);
     const parts = def["parts"].map((p) => {
-      if (!isRecord6(p) || !Array.isArray(p["boxes"]) || !p["boxes"].every(isBox)) throw bad(`part of ${name}`);
+      if (!isRecord5(p) || !Array.isArray(p["boxes"]) || !p["boxes"].every(isBox)) throw bad(`part of ${name}`);
       const when = p["when"] ?? {};
-      if (!isRecord6(when) || !Object.values(when).every((v) => typeof v === "string")) {
+      if (!isRecord5(when) || !Object.values(when).every((v) => typeof v === "string")) {
         throw bad(`when of ${name}`);
       }
       return { when, boxes: p["boxes"] };
@@ -33640,7 +33110,7 @@ function parseShapes(raw) {
     shapes.set(name, { cross: def["cross"] === true, parts });
   }
   const rules = raw["blocks"].map((r) => {
-    if (!isRecord6(r) || typeof r["shape"] !== "string") throw bad("block rule");
+    if (!isRecord5(r) || typeof r["shape"] !== "string") throw bad("block rule");
     const m = r["match"];
     const match = typeof m === "string" ? [m] : m;
     if (!Array.isArray(match) || !match.every((s) => typeof s === "string")) throw bad("block rule match");
@@ -33652,7 +33122,7 @@ var shapesCache;
 function loadShapes() {
   const file = specPath("shapes.json");
   if (shapesCache?.file !== file) {
-    shapesCache = { file, shapes: parseShapes(JSON.parse(readFileSync4(file, "utf8"))) };
+    shapesCache = { file, shapes: parseShapes(JSON.parse(readFileSync3(file, "utf8"))) };
   }
   return shapesCache.shapes;
 }
@@ -33784,7 +33254,7 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
   const { cutY, layerY } = opts;
   const infos = [SKIP];
   const byKey = /* @__PURE__ */ new Map();
-  const grid = new Uint32Array(W * H * L);
+  const grid2 = new Uint32Array(W * H * L);
   let n = 0;
   forEachCell(d, (_x, y, _z, key) => {
     const at2 = n++;
@@ -33795,9 +33265,9 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
       idx = info.skip ? 0 : infos.push(info) - 1;
       byKey.set(key, idx);
     }
-    grid[at2] = idx;
+    grid2[at2] = idx;
   });
-  const at = (x, y, z) => x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= L ? void 0 : infos[grid[x + z * W + y * W * L] ?? 0];
+  const at = (x, y, z) => x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= L ? void 0 : infos[grid2[x + z * W + y * W * L] ?? 0];
   const flat = isElevation(proj.view);
   const front = Math.max(proj.depth(0, 0, 0), proj.depth(W - 1, 0, L - 1));
   const reach = Math.max(16, proj.view === "front" || proj.view === "back" ? L : W);
@@ -33814,7 +33284,7 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
       const z = dz > 0 ? zi : L - 1 - zi;
       for (let xi = 0; xi < W; xi++) {
         const x = dx > 0 ? xi : W - 1 - xi;
-        const info = infos[grid[x + z * W + y * W * L] ?? 0];
+        const info = infos[grid2[x + z * W + y * W * L] ?? 0];
         if (!info || info.skip) continue;
         const hidden = (face) => {
           const [nx, ny, nz] = NORMAL[face];
@@ -33867,6 +33337,852 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
   return out;
 }
 
+// ../core/src/walk.ts
+var OPEN = 0;
+var SOLID = 1;
+var CLIMB = 2;
+var TALL = 3;
+var HATCH = 4;
+var SOIL = 8;
+var CLIMB_RE = /:(ladder|vine|scaffolding|water|twisting_vines(_plant)?|weeping_vines(_plant)?|cave_vines(_plant)?)$/;
+var OPEN_RE = /(_door|_fence_gate|torch|lantern|_chain|:chain|_sign|_button|:lever|_banner|candle|flower_pot|:potted_\w+|tripwire(_hook)?|cobweb|lightning_rod|end_rod|:light|:structure_void)$/;
+var HATCH_RE = /_trapdoor$/;
+var SOIL_RE = /:(grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|dirt_path|farmland|sand|red_sand|gravel|mud|moss_block|snow_block)$/;
+var LIGHT_RE = /(torch|lantern|glowstone|shroomlight|froglight|campfire|end_rod|:light|:lava|:fire|:beacon|glow_lichen)$/;
+var TALL_RE = /(_fence|_wall)$/;
+function kindOf(key, reg) {
+  const id = keyId(key);
+  if (isAirKey(key, reg)) return OPEN;
+  if (CLIMB_RE.test(id)) return CLIMB;
+  if (HATCH_RE.test(id)) return HATCH;
+  if (SOIL_RE.test(id)) return SOLID | SOIL;
+  if (OPEN_RE.test(id)) return OPEN;
+  if (TALL_RE.test(id)) return TALL;
+  const boxes = shapeBoxes(key, reg, loadShapes());
+  if (boxes === "cross") return OPEN;
+  return boxes !== "cube" && boxes.every((b) => b[4] <= 3) ? OPEN : SOLID;
+}
+function walkMap(d, reg) {
+  const [W, H, L] = d.size;
+  const kinds = new Uint8Array(W * H * L);
+  const roof2 = new Int16Array(W * L).fill(-1);
+  const byKey = /* @__PURE__ */ new Map();
+  const doors = [];
+  const lights = [];
+  let top = 0;
+  let i = 0;
+  forEachCell(d, (x, y, z, key) => {
+    let info = byKey.get(key);
+    if (!info) {
+      const kind2 = kindOf(key, reg);
+      const id = keyId(key);
+      const s = parseState(key, reg);
+      const props = s.ok ? s.value.props : {};
+      const lower = id.endsWith("_door") && props["half"] === "lower" ? { facing: props["facing"] ?? "north", id } : void 0;
+      const light = LIGHT_RE.test(id) ? props["lit"] !== "false" : props["lit"] === "true" && /(candle|redstone_lamp|copper_bulb)$/.test(id);
+      info = { kind: kind2, roof: (kind2 & SOLID) === SOLID && kind2 !== TALL && !id.endsWith("_leaves"), light, door: lower };
+      byKey.set(key, info);
+    }
+    kinds[i++] = info.kind;
+    if (info.roof) {
+      roof2[x + z * W] = y;
+      top = y + 1;
+    }
+    if (info.light) lights.push([x, y, z]);
+    if (info.door) doors.push({ pos: [x, y, z], ...info.door });
+  });
+  const kind = (x, y, z) => y < 0 ? SOLID : x < 0 || z < 0 || x >= W || z >= L || y >= H ? OPEN : kinds[x + z * W + y * W * L] ?? OPEN;
+  const free = (x, y, z) => {
+    const k = kind(x, y, z);
+    return k === OPEN || k === CLIMB || k === HATCH;
+  };
+  const climb = (x, y, z) => {
+    const k = kind(x, y, z);
+    return k === CLIMB || k === HATCH && kind(x, y - 1, z) === CLIMB;
+  };
+  return {
+    size: d.size,
+    doors,
+    lights,
+    top,
+    free,
+    climb,
+    solid: (x, y, z) => !free(x, y, z),
+    soil: (x, y, z) => (kind(x, y, z) & SOIL) !== 0,
+    stand: (x, y, z) => free(x, y, z) && free(x, y + 1, z) && ((kind(x, y - 1, z) & ~SOIL) === SOLID || climb(x, y, z)),
+    covered: (x, y, z) => x >= 0 && z >= 0 && x < W && z < L && (roof2[x + z * W] ?? -1) > y
+  };
+}
+var MAX_STOREYS = 4;
+function storeys(m, from = [0, 0, 0], to = [m.size[0] - 1, m.size[1] - 1, m.size[2] - 1]) {
+  const levels = [];
+  for (let y = from[1]; y <= to[1]; y++) {
+    let n = 0;
+    for (let z = from[2]; z <= to[2]; z++) for (let x = from[0]; x <= to[0]; x++) if (m.covered(x, y, z) && m.stand(x, y, z)) n++;
+    if (n > 0) levels.push({ y, n });
+  }
+  levels.sort((a, b) => b.n - a.n || a.y - b.y);
+  const enough = Math.max(6, (levels[0]?.n ?? 0) * 0.2);
+  const out = [];
+  for (const { y, n } of levels) {
+    if (n >= enough && out.length < MAX_STOREYS && out.every((o) => Math.abs(o - y) >= 3)) out.push(y);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+// ../core/src/build-type.ts
+var BUILD_TYPES = ["house", "hall", "castle", "tower", "bridge", "decoration", "other"];
+function isBuildType(v) {
+  return BUILD_TYPES.some((t) => t === v);
+}
+var TYPE_CHECKLIST = {
+  house: [
+    "The front door is easy to spot from outside, with a path or steps leading to it.",
+    "Every storey has windows.",
+    "The rooms are furnished enough to tell what they are for, and each is big enough to walk around in."
+  ],
+  hall: [
+    "The main entrance is at least 2 blocks wide, or framed so it stands out from the wall.",
+    "Inside there is one large main space, taller than an ordinary room.",
+    "The building's purpose (barn, church, shop, station) shows from outside."
+  ],
+  castle: [
+    "The gate is the most prominent opening and can be found from outside at a glance.",
+    "The outer walls have battlements and a walkway behind them.",
+    "Towers or corners rise above the walls and break up the outline."
+  ],
+  tower: [
+    "It is clearly taller than it is wide, and the base looks solid enough to carry it.",
+    "The top is different from the shaft: a lookout, battlements or a roof that overhangs.",
+    "Openings or bands break up the shaft every 5 to 8 blocks."
+  ],
+  bridge: [
+    "Both sides of the deck have railings.",
+    "Piers, arches or cables visibly carry the span.",
+    "Both ends meet the land without a drop or a jump, and the deck is at least 3 blocks wide."
+  ],
+  decoration: [
+    "The subject is recognisable from the front and from both isometric views.",
+    "It stands on something: a base, a plinth or the ground."
+  ],
+  other: []
+};
+function checklist(type) {
+  const items = TYPE_CHECKLIST[type];
+  return items.length > 0 ? `Checklist for a ${type}:
+${items.map((t, i) => `${i + 1}. ${t}`).join("\n")}` : void 0;
+}
+var ENTERED = /* @__PURE__ */ new Set(["house", "hall", "castle", "tower"]);
+var ROOM_MIN = 4;
+var ROOM_BIG = 40;
+var LIGHT_REACH = 9;
+var WHOLE_BUILD_RULES = /* @__PURE__ */ new Set([
+  "no_entrance",
+  "no_interior",
+  "unreachable_room",
+  "dark_storey",
+  "no_way_up",
+  "broken_deck"
+]);
+var SIDES2 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+var text = (p) => p.join(",");
+function grid([W, H, L]) {
+  const w = W + 2;
+  const l = L + 2;
+  return {
+    n: w * l * (H + 1),
+    at: (x, y, z) => x < -1 || z < -1 || x > W || z > L || y < 0 || y > H ? -1 : x + 1 + (z + 1) * w + y * w * l,
+    pos: (i) => [i % w - 1, Math.floor(i / (w * l)), Math.floor(i / w) % l - 1]
+  };
+}
+function walkFrom(m, seeds, drop, allowed) {
+  const g = grid(m.size);
+  const seen = new Uint8Array(g.n);
+  const queue = [];
+  let top = 0;
+  const visit = (x, y, z) => {
+    const i = g.at(x, y, z);
+    if (i < 0 || seen[i] === 1 || !m.stand(x, y, z) || !allowed(x, y, z)) return;
+    seen[i] = 1;
+    top = Math.max(top, y);
+    queue.push(i);
+  };
+  for (const s of seeds) visit(...s);
+  for (let i = queue.pop(); i !== void 0; i = queue.pop()) {
+    const [x, y, z] = g.pos(i);
+    for (const [dx, dz] of SIDES2) {
+      const nx = x + dx;
+      const nz = z + dz;
+      if (m.free(x, y + 2, z)) visit(nx, y + 1, nz);
+      for (let k = 0; k <= drop && m.free(nx, y + 1, nz) && m.free(nx, y - k, nz); k++) visit(nx, y - k, nz);
+    }
+    if (m.climb(x, y, z)) visit(x, y + 1, z);
+    if (m.climb(x, y - 1, z)) visit(x, y - 1, z);
+  }
+  return {
+    top,
+    has: (x, y, z) => {
+      const i = g.at(x, y, z);
+      return i >= 0 && seen[i] === 1;
+    }
+  };
+}
+function outside(m) {
+  const [W, H, L] = m.size;
+  const out = [];
+  for (let x = -1; x <= W; x++) for (let z = -1; z <= L; z++) if (x < 0 || z < 0 || x === W || z === L) out.push([x, 0, z]);
+  for (let x = 0; x < W; x++) {
+    for (let z = 0; z < L; z++) {
+      if (x > 0 && z > 0 && x < W - 1 && z < L - 1) continue;
+      for (let y = 1; y <= H; y++) if (m.soil(x, y - 1, z) && !m.covered(x, y, z)) out.push([x, y, z]);
+    }
+  }
+  return out;
+}
+function lostRooms(m, reached) {
+  const [W, H, L] = m.size;
+  const g = grid(m.size);
+  const seen = new Uint8Array(g.n);
+  const lost = (x, y, z) => m.covered(x, y, z) && m.stand(x, y, z) && !reached(x, y, z);
+  const rooms = [];
+  let roofed = 0;
+  for (let y = 0; y < H; y++) {
+    for (let z = 0; z < L; z++) {
+      for (let x = 0; x < W; x++) {
+        if (!m.covered(x, y, z) || !m.stand(x, y, z)) continue;
+        roofed++;
+        if (seen[g.at(x, y, z)] === 1 || reached(x, y, z)) continue;
+        const room = { cells: 0, min: [x, y, z], max: [x, y, z], ledge: false };
+        const stack = [g.at(x, y, z)];
+        seen[stack[0] ?? 0] = 1;
+        for (let i = stack.pop(); i !== void 0; i = stack.pop()) {
+          const p = g.pos(i);
+          room.cells++;
+          for (const k of [0, 1, 2]) {
+            room.min[k] = Math.min(room.min[k], p[k]);
+            room.max[k] = Math.max(room.max[k], p[k]);
+          }
+          room.ledge ||= SIDES2.some(([dx, dz]) => m.free(p[0] + dx, p[1], p[2] + dz) && !m.covered(p[0] + dx, p[1], p[2] + dz));
+          const near = [[p[0], p[1] + 1, p[2]], [p[0], p[1] - 1, p[2]]];
+          for (const [dx, dz] of SIDES2) for (const dy of [-1, 0, 1]) near.push([p[0] + dx, p[1] + dy, p[2] + dz]);
+          for (const q of near) {
+            const j = g.at(...q);
+            if (j < 0 || seen[j] === 1 || !lost(...q)) continue;
+            seen[j] = 1;
+            stack.push(j);
+          }
+        }
+        if (room.cells >= ROOM_MIN) rooms.push(room);
+      }
+    }
+  }
+  return { rooms: rooms.sort((a, b) => b.cells - a.cells), roofed };
+}
+function darkStoreys(m) {
+  const [W, , L] = m.size;
+  return storeys(m).flatMap((y) => {
+    const lit = new Uint8Array(W * L);
+    for (const [lx, ly, lz] of m.lights) {
+      if (ly < y - 1 || ly > y + 6) continue;
+      for (let z = Math.max(0, lz - LIGHT_REACH); z <= Math.min(L - 1, lz + LIGHT_REACH); z++) {
+        const span = LIGHT_REACH - Math.abs(z - lz);
+        lit.fill(1, Math.max(0, lx - span) + z * W, Math.min(W - 1, lx + span) + 1 + z * W);
+      }
+    }
+    let total = 0;
+    let dark = 0;
+    for (let z = 0; z < L; z++) {
+      for (let x = 0; x < W; x++) {
+        if (!m.covered(x, y, z) || !m.stand(x, y, z)) continue;
+        total++;
+        if (lit[x + z * W] !== 1) dark++;
+      }
+    }
+    return dark > total * 0.4 ? [{ y, dark, total }] : [];
+  });
+}
+function deckIssue(m) {
+  const [W, H, L] = m.size;
+  const alongX = W >= L;
+  const cell = (a, y, b) => alongX ? [a, y, b] : [b, y, a];
+  const length = alongX ? W : L;
+  const ends = [];
+  for (const [from, step] of [[0, 1], [length - 1, -1]]) {
+    let found = [];
+    for (let a = from; a >= 0 && a < length && found.length === 0; a += step) {
+      found = [];
+      for (let y = 1; y <= H; y++) for (let b = 0; b < (alongX ? L : W); b++) if (m.stand(...cell(a, y, b))) found.push(cell(a, y, b));
+    }
+    ends.push(found);
+  }
+  const [start = [], end = []] = ends;
+  if (start.length === 0 || end.length === 0) return "The bridge has no deck to stand on.";
+  const walk = walkFrom(m, start, 1, (x, y, z) => y > 0 && x >= 0 && z >= 0 && x < W && z < L && !m.climb(x, y, z));
+  if (end.some((p) => walk.has(...p))) return void 0;
+  let far = 0;
+  for (let a = 0; a < length; a++) for (let y = 1; y <= H; y++) for (let b = 0; b < (alongX ? L : W); b++) if (walk.has(...cell(a, y, b))) far = a;
+  return `Nobody can walk from one end of the bridge to the other: the way stops at ${alongX ? "x" : "z"}=${far}. Close the gap, clear the block in the way or make the step 1 block high.`;
+}
+function typeIssues(m, type) {
+  const out = [];
+  const add = (severity, rule, pos, message) => {
+    out.push({ severity, rule, pos, message });
+  };
+  const entered = ENTERED.has(type);
+  for (const { pos, facing, id } of m.doors) {
+    const [x, y, z] = pos;
+    const [dx, dz] = facing === "north" || facing === "south" ? [0, 1] : [1, 0];
+    for (const s of [1, -1]) {
+      const [sx, sz] = [x + s * dx, z + s * dz];
+      const hit = [y, y + 1].find((h) => m.solid(sx, h, sz));
+      if (hit === void 0) continue;
+      add(entered ? "error" : "warning", "blocked_door", pos, `${id} at ${text(pos)} is blocked by a block at ${sx},${hit},${sz}. Clear that cell so the door can be walked through.`);
+    }
+  }
+  if (type === "bridge") {
+    const issue2 = deckIssue(m);
+    if (issue2 !== void 0) add("error", "broken_deck", [0, 0, 0], issue2);
+  }
+  if (!entered) return out;
+  const walk = walkFrom(m, outside(m), 3, () => true);
+  const { rooms, roofed } = lostRooms(m, walk.has);
+  if (roofed < ROOM_MIN) {
+    add("error", "no_interior", [0, 0, 0], `A ${type} needs room inside, but no roofed space here is 2 blocks high with a floor. Hollow it out, or start the draft with type decoration if nobody should enter.`);
+    return out;
+  }
+  for (const r of rooms) {
+    const where = `${text(r.min)}..${text(r.max)} (${r.cells} floor cells)`;
+    if (r.cells * 2 >= roofed) {
+      add("error", "no_entrance", r.min, `Nobody can walk into ${where} from outside. Give it a door or a 2-high opening at ground level, with steps no higher than 1 block leading up to it.`);
+    } else {
+      add(r.cells >= ROOM_BIG && !r.ledge ? "error" : "warning", "unreachable_room", r.min, r.ledge ? `Nobody can reach the balcony or ledge at ${where} on foot. Give it a door if people should use it.` : `Nobody can reach ${where} on foot. Add a door, stairs or a ladder with an opening, or fill the space in.`);
+    }
+  }
+  for (const s of darkStoreys(m)) {
+    add("warning", "dark_storey", [0, s.y, 0], `The storey at y=${s.y} is dark: ${s.dark} of ${s.total} floor cells have no light within ${LIGHT_REACH} blocks, so mobs spawn there. Add lanterns, torches or hidden light blocks.`);
+  }
+  if (type === "tower" && !out.some((i) => i.rule === "no_entrance") && walk.top < m.top * 0.6) {
+    add("error", "no_way_up", [0, walk.top, 0], `The highest place anyone can reach is y=${walk.top}, but the tower is ${m.top} high. Add stairs or a ladder to a floor or lookout near the top.`);
+  }
+  return out;
+}
+
+// ../core/src/lint.ts
+var MAX_ISSUES = 100;
+var ROOM_MIN2 = 4;
+function isDoor(id) {
+  return id.endsWith("_door");
+}
+var FLOOR_TYPES = /* @__PURE__ */ new Set([
+  "minecraft:torch",
+  "minecraft:redstone_torch",
+  "minecraft:standing_sign",
+  "minecraft:redstone_wire",
+  "minecraft:rail",
+  "minecraft:powered_rail",
+  "minecraft:detector_rail",
+  "minecraft:wool_carpet",
+  "minecraft:carpet",
+  "minecraft:mossy_carpet",
+  "minecraft:pressure_plate",
+  "minecraft:weighted_pressure_plate"
+]);
+var VEGETATION_TYPES = /* @__PURE__ */ new Set([
+  "minecraft:sapling",
+  "minecraft:flower",
+  "minecraft:tall_grass",
+  // short_grass and fern
+  "minecraft:bush",
+  "minecraft:double_plant",
+  "minecraft:tall_flower"
+]);
+var WALL_TYPES = /* @__PURE__ */ new Set([
+  "minecraft:wall_torch",
+  "minecraft:redstone_wall_torch",
+  "minecraft:wall_sign",
+  "minecraft:ladder"
+]);
+var SOIL_TAG = {
+  vegetation: "supports_vegetation",
+  crops: "supports_crops",
+  cactus: "supports_cactus",
+  sugar_cane: "supports_sugar_cane"
+};
+var SOIL_NAME = {
+  vegetation: "dirt, grass_block, podzol, moss or similar",
+  crops: "farmland",
+  cactus: "sand or red_sand",
+  sugar_cane: "dirt, grass_block, sand or similar"
+};
+var FACINGS2 = ["north", "east", "south", "west"];
+function soilKind(type, id, tags) {
+  if (VEGETATION_TYPES.has(type)) return "vegetation";
+  if (tags.includes("minecraft:crops")) return "crops";
+  if (id === "minecraft:cactus") return "cactus";
+  if (id === "minecraft:sugar_cane") return "sugar_cane";
+  return null;
+}
+function classify(key, reg) {
+  const id = keyId(key);
+  const def = reg.def(id);
+  const type = def?.type ?? "";
+  const parsed = parseState(key, reg);
+  const props = parsed.ok ? parsed.value.props : {};
+  const air = isAirKey(key, reg);
+  const soil = air ? null : soilKind(type, id, def?.tags ?? []);
+  const falling = FALLING_TYPES.includes(type);
+  const floor = FLOOR_TYPES.has(type) || soil !== null;
+  const wall = WALL_TYPES.has(type);
+  const mount = type === "minecraft:button" || type === "minecraft:lever";
+  const lantern = type.endsWith("lantern");
+  const fluid = type === "minecraft:liquid" && props["level"] === "0";
+  const paired = props["half"] === "lower" || props["half"] === "upper" || props["part"] !== void 0;
+  return {
+    air,
+    id,
+    props,
+    falling,
+    floor,
+    wall,
+    mount,
+    lantern,
+    fluid,
+    soil,
+    interesting: !air && (falling || floor || wall || mount || lantern || fluid || paired)
+  };
+}
+var tagCache = /* @__PURE__ */ new WeakMap();
+function tagSet(reg, tag) {
+  let perReg = tagCache.get(reg);
+  if (!perReg) {
+    perReg = /* @__PURE__ */ new Map();
+    tagCache.set(reg, perReg);
+  }
+  let set = perReg.get(tag);
+  if (!set) {
+    set = new Set(reg.byTag(tag));
+    perReg.set(tag, set);
+  }
+  return set;
+}
+function asFacing(v) {
+  return FACINGS2.find((f) => f === v);
+}
+function posText(x, y, z) {
+  return `${x},${y},${z}`;
+}
+function lint(d, reg, type = "other") {
+  const [W, H, L] = d.size;
+  const n = W * H * L;
+  const occ = new Uint8Array(n);
+  const doorAt = new Uint8Array(n);
+  const infos = /* @__PURE__ */ new Map();
+  const infoOf = (key) => {
+    let info = infos.get(key);
+    if (!info) {
+      info = classify(key, reg);
+      infos.set(key, info);
+    }
+    return info;
+  };
+  const cells = [];
+  let idx = 0;
+  forEachCell(d, (x, y, z, key) => {
+    const info = infoOf(key);
+    if (!info.air) occ[idx] = 1;
+    if (isDoor(info.id)) doorAt[idx] = 1;
+    if (info.interesting) cells.push({ x, y, z, info });
+    idx++;
+  });
+  const solidAt = (x, y, z) => {
+    if (x < 0 || x >= W || z < 0 || z >= L || y >= H) return false;
+    if (y < 0) return true;
+    return occ[x + z * W + y * W * L] === 1;
+  };
+  const errors = [];
+  const warnings = [];
+  const error2 = (rule, x, y, z, message) => {
+    errors.push({ severity: "error", rule, pos: [x, y, z], message });
+  };
+  for (const { x, y, z, info } of cells) {
+    const at = posText(x, y, z);
+    const name = info.id;
+    if (info.falling && !solidAt(x, y - 1, z)) {
+      error2(
+        "gravity",
+        x,
+        y,
+        z,
+        `${name} at ${at} will fall: nothing below it. Place a solid block at ${posText(x, y - 1, z)} or replace it with a non-falling block.`
+      );
+    }
+    const half = info.props["half"];
+    let support = null;
+    if (info.floor && half !== "upper") support = { cell: [x, y - 1, z], where: "below" };
+    else if (info.lantern) {
+      support = info.props["hanging"] === "true" ? { cell: [x, y + 1, z], where: "above (hanging)" } : { cell: [x, y - 1, z], where: "below" };
+    } else if (info.wall || info.mount) {
+      const facing2 = asFacing(info.props["facing"]);
+      const face = info.props["face"];
+      if (info.mount && face === "floor") support = { cell: [x, y - 1, z], where: "below" };
+      else if (info.mount && face === "ceiling") support = { cell: [x, y + 1, z], where: "above" };
+      else if (facing2) {
+        const [dx, dz] = facingVector(facing2);
+        support = { cell: [x - dx, y, z - dz], where: `behind (opposite of facing=${facing2})` };
+      }
+    }
+    if (support && !solidAt(...support.cell)) {
+      error2(
+        "unsupported",
+        x,
+        y,
+        z,
+        `${name} at ${at} has no supporting block ${support.where} at ${posText(...support.cell)}. Add a block there or move it.`
+      );
+    }
+    if (half === "lower" || half === "upper") {
+      const other = getKey(d, [x, y + (half === "lower" ? 1 : -1), z]);
+      const o = infoOf(other);
+      const want = half === "lower" ? "upper" : "lower";
+      if (o.id !== name || o.props["half"] !== want) {
+        error2(
+          "half_block",
+          x,
+          y,
+          z,
+          `${name} ${half} half at ${at} is missing its ${want} half at ${posText(x, y + (half === "lower" ? 1 : -1), z)}. Place the matching ${want} half there or remove this block.`
+        );
+      }
+    }
+    const part = info.props["part"];
+    const facing = asFacing(info.props["facing"]);
+    if ((part === "foot" || part === "head") && facing) {
+      const [dx, dz] = facingVector(facing);
+      const s = part === "foot" ? 1 : -1;
+      const ox = x + s * dx;
+      const oz = z + s * dz;
+      const o = infoOf(getKey(d, [ox, y, oz]));
+      const want = part === "foot" ? "head" : "foot";
+      if (o.id !== name || o.props["part"] !== want || o.props["facing"] !== facing) {
+        error2(
+          "half_block",
+          x,
+          y,
+          z,
+          `${name} ${part} at ${at} is missing its ${want} at ${posText(ox, y, oz)} (same facing=${facing}). Place the ${want} there or remove this block.`
+        );
+      }
+    }
+    if (info.soil && half !== "upper" && y > 0 && solidAt(x, y - 1, z)) {
+      const below = keyId(getKey(d, [x, y - 1, z]));
+      const ok2 = tagSet(reg, SOIL_TAG[info.soil]).has(below) || below === name;
+      if (!ok2) {
+        warnings.push({
+          severity: "warning",
+          rule: "soil",
+          pos: [x, y, z],
+          message: `${name} at ${at} is on ${below}, which cannot grow it. Put ${SOIL_NAME[info.soil]} at ${posText(x, y - 1, z)} (or accept it as decoration).`
+        });
+      }
+    }
+    if (info.fluid) {
+      const leaks = [];
+      if (!solidAt(x, y - 1, z)) leaks.push("below");
+      for (const f of FACINGS2) {
+        const [dx, dz] = facingVector(f);
+        if (!solidAt(x + dx, y, z + dz)) leaks.push(f);
+      }
+      if (leaks.length > 0) {
+        error2(
+          "loose_fluid",
+          x,
+          y,
+          z,
+          `${name} source at ${at} is open to air (${leaks.join(", ")}) and will flow. Wall it in with solid blocks or remove it.`
+        );
+      }
+    }
+  }
+  const visited = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const comps = [];
+  const LW = W * L;
+  for (let start = 0; start < n; start++) {
+    if (occ[start] !== 1 || visited[start] === 1) continue;
+    visited[start] = 1;
+    let sp = 0;
+    stack[sp++] = start;
+    const comp = { count: 0, min: [W, H, L], max: [-1, -1, -1] };
+    while (sp > 0) {
+      const i = stack[--sp] ?? 0;
+      const x = i % W;
+      const z = Math.floor(i / W) % L;
+      const y = Math.floor(i / LW);
+      comp.count++;
+      comp.min = [Math.min(comp.min[0], x), Math.min(comp.min[1], y), Math.min(comp.min[2], z)];
+      comp.max = [Math.max(comp.max[0], x), Math.max(comp.max[1], y), Math.max(comp.max[2], z)];
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(H - 1, y + 1); ny++) {
+        for (let nz = Math.max(0, z - 1); nz <= Math.min(L - 1, z + 1); nz++) {
+          for (let nx = Math.max(0, x - 1); nx <= Math.min(W - 1, x + 1); nx++) {
+            const j = nx + nz * W + ny * LW;
+            if (occ[j] === 1 && visited[j] === 0) {
+              visited[j] = 1;
+              stack[sp++] = j;
+            }
+          }
+        }
+      }
+    }
+    comps.push(comp);
+  }
+  let largest = 0;
+  comps.forEach((c, i) => {
+    if (c.count > (comps[largest]?.count ?? 0)) largest = i;
+  });
+  comps.forEach((c, i) => {
+    if (i === largest) return;
+    error2(
+      "detached",
+      c.min[0],
+      c.min[1],
+      c.min[2],
+      `${c.count} block${c.count === 1 ? "" : "s"} at ${posText(...c.min)}..${posText(...c.max)} are not connected to the main structure (even diagonally). Connect them or remove them.`
+    );
+  });
+  const reached = new Uint8Array(n);
+  let qp = 0;
+  const passable = (i) => occ[i] !== 1 || doorAt[i] === 1;
+  for (let y = 0; y < H; y++) {
+    for (let z = 0; z < L; z++) {
+      for (let x = 0; x < W; x++) {
+        const edge = x === 0 || x === W - 1 || z === 0 || z === L - 1 || y === H - 1;
+        const i = x + z * W + y * LW;
+        if (edge && passable(i)) {
+          reached[i] = 1;
+          stack[qp++] = i;
+        }
+      }
+    }
+  }
+  while (qp > 0) {
+    const i = stack[--qp] ?? 0;
+    const x = i % W;
+    const z = Math.floor(i / W) % L;
+    const y = Math.floor(i / LW);
+    const next = [
+      x > 0 ? i - 1 : -1,
+      x < W - 1 ? i + 1 : -1,
+      z > 0 ? i - W : -1,
+      z < L - 1 ? i + W : -1,
+      y > 0 ? i - LW : -1,
+      y < H - 1 ? i + LW : -1
+    ];
+    for (const j of next) {
+      if (j >= 0 && reached[j] === 0 && passable(j)) {
+        reached[j] = 1;
+        stack[qp++] = j;
+      }
+    }
+  }
+  let room = 0;
+  const rmin = [W, H, L];
+  const rmax = [-1, -1, -1];
+  for (let i = 0; i < n; i++) {
+    if (occ[i] === 1 || reached[i] === 1) continue;
+    const x = i % W;
+    const z = Math.floor(i / W) % L;
+    const y = Math.floor(i / LW);
+    const headroom = y + 1 < H && occ[i + LW] !== 1 && reached[i + LW] === 0;
+    if (!headroom || !solidAt(x, y - 1, z)) continue;
+    room++;
+    rmin[0] = Math.min(rmin[0], x);
+    rmin[1] = Math.min(rmin[1], y);
+    rmin[2] = Math.min(rmin[2], z);
+    rmax[0] = Math.max(rmax[0], x);
+    rmax[1] = Math.max(rmax[1], y);
+    rmax[2] = Math.max(rmax[2], z);
+  }
+  if (room >= ROOM_MIN2 && (type === "other" || type === "bridge")) {
+    error2(
+      "no_entrance",
+      rmin[0],
+      rmin[1],
+      rmin[2],
+      `The enclosed space at ${posText(...rmin)}..${posText(...rmax)} (${room} floor cells) has no way in: no door or opening connects it to the outside. Place a door in an outer wall at floor level (place feature door).`
+    );
+  }
+  for (const i of typeIssues(walkMap(d, reg), type)) (i.severity === "error" ? errors : warnings).push(i);
+  return {
+    errors: errors.length,
+    warnings: warnings.length,
+    issues: [...errors, ...warnings].slice(0, MAX_ISSUES)
+  };
+}
+
+// ../core/src/render/palette.ts
+import { readFileSync as readFileSync4 } from "node:fs";
+var HEX = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
+function isRecord6(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+function rgb(v, where) {
+  const m = typeof v === "string" ? HEX.exec(v) : null;
+  if (!m) throw new Error(`corrupt palette: ${where} is not #rrggbb`);
+  return [parseInt(m[1] ?? "0", 16), parseInt(m[2] ?? "0", 16), parseInt(m[3] ?? "0", 16)];
+}
+function parsePalette(raw, file) {
+  if (!isRecord6(raw) || !isRecord6(raw["colors"])) {
+    throw new Error(`corrupt palette ${file}: expected { colors }`);
+  }
+  const map = /* @__PURE__ */ new Map();
+  for (const [id, e] of Object.entries(raw["colors"])) {
+    if (!isRecord6(e)) throw new Error(`corrupt palette ${file}: bad entry ${id}`);
+    const alpha = e["alpha"];
+    if (alpha !== void 0 && typeof alpha !== "number") {
+      throw new Error(`corrupt palette ${file}: ${id}.alpha is not a number`);
+    }
+    const colors = {
+      top: rgb(e["top"], `${id}.top`),
+      side: rgb(e["side"], `${id}.side`),
+      bottom: rgb(e["bottom"], `${id}.bottom`)
+    };
+    map.set(id, alpha === void 0 ? colors : { ...colors, alpha });
+  }
+  return map;
+}
+var cache2 = /* @__PURE__ */ new Map();
+function loadPalette(version2 = "26.4") {
+  if (!/^[0-9a-z.]+$/.test(version2)) throw new Error(`bad palette version: ${version2}`);
+  const file = specPath(`palette-${version2}.json`);
+  const hit = cache2.get(file);
+  if (hit) return hit;
+  const palette = parsePalette(JSON.parse(readFileSync4(file, "utf8")), file);
+  cache2.set(file, palette);
+  return palette;
+}
+
+// ../core/src/render/raster.ts
+var import_pngjs = __toESM(require_png(), 1);
+function createRaster(width, height, bg) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = bg[0];
+    data[i + 1] = bg[1];
+    data[i + 2] = bg[2];
+    data[i + 3] = 255;
+  }
+  return { width, height, data };
+}
+function shade(c, f) {
+  return [Math.round(c[0] * f), Math.round(c[1] * f), Math.round(c[2] * f)];
+}
+function blendPixel(r, x, y, color, alpha = 1) {
+  if (x < 0 || y < 0 || x >= r.width || y >= r.height) return;
+  const i = (y * r.width + x) * 4;
+  for (let k = 0; k < 3; k++) {
+    const dst = r.data[i + k];
+    r.data[i + k] = Math.round(dst + (color[k] - dst) * alpha);
+  }
+}
+function fillPolygon(r, points, color, alpha = 1) {
+  if (points.length < 3) return;
+  const pts = points.map(([x, y]) => [Math.round(x), Math.round(y)]);
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [, y] of pts) {
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  for (let y = Math.max(minY, 0); y < Math.min(maxY, r.height); y++) {
+    const yc = y + 0.5;
+    let xl = Infinity;
+    let xr = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      if (y0 === y1 || yc < Math.min(y0, y1) || yc >= Math.max(y0, y1)) continue;
+      const x = x0 + (yc - y0) * (x1 - x0) / (y1 - y0);
+      if (x < xl) xl = x;
+      if (x > xr) xr = x;
+    }
+    if (xl > xr) continue;
+    const end = Math.min(Math.ceil(xr - 0.5), r.width);
+    for (let x = Math.max(Math.ceil(xl - 0.5), 0); x < end; x++) blendPixel(r, x, y, color, alpha);
+  }
+}
+function drawLine(r, x0, y0, x1, y1, color, alpha = 1) {
+  let x = Math.round(x0);
+  let y = Math.round(y0);
+  const xe = Math.round(x1);
+  const ye = Math.round(y1);
+  const dx = Math.abs(xe - x);
+  const dy = -Math.abs(ye - y);
+  const sx = x < xe ? 1 : -1;
+  const sy = y < ye ? 1 : -1;
+  let err = dx + dy;
+  for (; ; ) {
+    blendPixel(r, x, y, color, alpha);
+    if (x === xe && y === ye) return;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y += sy;
+    }
+  }
+}
+var GLYPH_W = 5;
+var GLYPH_H = 7;
+var FONT = {
+  "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+  "3": ["11111", "00010", "00100", "00010", "00001", "10001", "01110"],
+  "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+  "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+  N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+  W: ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
+  x: ["00000", "00000", "10001", "01010", "00100", "01010", "10001"],
+  y: ["00000", "00000", "10001", "10001", "01111", "00001", "01110"],
+  z: ["00000", "00000", "11111", "00010", "00100", "01000", "11111"],
+  " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
+};
+function drawText(r, x, y, text2, color, scale2 = 1) {
+  let cx = x;
+  for (const ch of text2) {
+    const glyph = FONT[ch];
+    if (glyph === void 0) continue;
+    for (let gy = 0; gy < GLYPH_H; gy++) {
+      for (let gx = 0; gx < GLYPH_W; gx++) {
+        if (glyph[gy]?.[gx] !== "1") continue;
+        for (let sy = 0; sy < scale2; sy++) {
+          for (let sx = 0; sx < scale2; sx++) {
+            blendPixel(r, cx + gx * scale2 + sx, y + gy * scale2 + sy, color);
+          }
+        }
+      }
+    }
+    cx += (GLYPH_W + 1) * scale2;
+  }
+}
+function encodePng(rgba, w, h) {
+  const data = Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength);
+  const out = import_pngjs.PNG.sync.write(
+    { width: w, height: h, data },
+    { colorType: 6, inputColorType: 6, bitDepth: 8, inputHasAlpha: true, deflateLevel: 6, filterType: 0 }
+  );
+  return new Uint8Array(out);
+}
+
 // ../core/src/render/index.ts
 var VIEWS = ["iso_ne", "iso_nw", "iso_se", "iso_sw", "top", "front", "back", "side", "side_west", "cutaway", "layer"];
 var DEFAULT_SIZE = 768;
@@ -33895,13 +34211,13 @@ function drawGrid(r, proj, [W, , L]) {
   for (let z = 0; z <= L; z++) line2([0, 0, z], [W, 0, z]);
   for (let x = 0; x <= W; x++) line2([x, 0, 0], [x, 0, L]);
 }
-function drawBeside(r, proj, p, n, text, scale2, taken) {
+function drawBeside(r, proj, p, n, text2, scale2, taken) {
   const [sx, sy] = proj.project(...p);
   const [tx, ty] = proj.project(p[0] + n[0], p[1] + n[1], p[2] + n[2]);
   const len = Math.hypot(tx - sx, ty - sy);
   if (len === 0) return;
   const [dx, dy] = [(tx - sx) / len, (ty - sy) / len];
-  const w = text.length * (GLYPH_W + 1) * scale2 - scale2;
+  const w = text2.length * (GLYPH_W + 1) * scale2 - scale2;
   const h = GLYPH_H * scale2;
   const off = w / 2 * Math.abs(dx) + h / 2 * Math.abs(dy) + 2;
   const left = Math.round(sx + dx * off - w / 2);
@@ -33912,7 +34228,7 @@ function drawBeside(r, proj, p, n, text, scale2, taken) {
   const rect = [x - gap, y - gap, x + w + gap, y + h + gap];
   if (taken.some((t) => rect[0] < t[2] && t[0] < rect[2] && rect[1] < t[3] && t[1] < rect[3])) return;
   taken.push(rect);
-  drawText(r, x, y, text, LABEL_COLOR, scale2);
+  drawText(r, x, y, text2, LABEL_COLOR, scale2);
 }
 function drawLabels(r, proj, [W, H, L], size) {
   const scale2 = size >= 512 ? 2 : 1;
@@ -33924,9 +34240,9 @@ function drawLabels(r, proj, [W, H, L], size) {
     ["E", "east", [W, 0, L / 2], [1, 0, 0]],
     ["W", "west", [0, 0, L / 2], [-1, 0, 0]]
   ];
-  for (const [text, face, p, n] of sides) {
+  for (const [text2, face, p, n] of sides) {
     const at = visible.includes(face) || proj.view === "top" || proj.view === "layer" ? p : [p[0], H, p[2]];
-    drawBeside(r, proj, at, n, text, scale2, taken);
+    drawBeside(r, proj, at, n, text2, scale2, taken);
   }
   const xSign = Math.sign(proj.depth(1, 0, 0) - proj.depth(0, 0, 0)) || 1;
   const zSign = Math.sign(proj.depth(0, 0, 1) - proj.depth(0, 0, 0)) || 1;
@@ -34014,71 +34330,6 @@ function render(d, reg, opts) {
   for (const m of opts.marks ?? []) drawMark(r, proj, m, size);
   if (opts.labels ?? true) drawLabels(r, proj, shown, size);
   return ok({ png: encodePng(r.data, width, height), width, height, view: view2 });
-}
-
-// ../core/src/walk.ts
-var OPEN = 0;
-var SOLID = 1;
-var CLIMB = 2;
-var TALL = 3;
-var CLIMB_RE = /:(ladder|vine|scaffolding|water|twisting_vines(_plant)?|weeping_vines(_plant)?|cave_vines(_plant)?)$/;
-var OPEN_RE = /(_door|trapdoor|_fence_gate|torch|lantern|_chain|:chain|_sign|_button|:lever|_banner|candle|flower_pot|:potted_\w+|tripwire(_hook)?|cobweb|lightning_rod|end_rod|:light|:structure_void)$/;
-var TALL_RE = /(_fence|_wall)$/;
-function kindOf(key, reg) {
-  const id = keyId(key);
-  if (isAirKey(key, reg)) return OPEN;
-  if (CLIMB_RE.test(id)) return CLIMB;
-  if (OPEN_RE.test(id)) return OPEN;
-  if (TALL_RE.test(id)) return TALL;
-  const boxes = shapeBoxes(key, reg, loadShapes());
-  if (boxes === "cross") return OPEN;
-  return boxes !== "cube" && boxes.every((b) => b[4] <= 3) ? OPEN : SOLID;
-}
-function walkMap(d, reg) {
-  const [W, H, L] = d.size;
-  const kinds = new Uint8Array(W * H * L);
-  const roof2 = new Int16Array(W * L).fill(-1);
-  const byKey = /* @__PURE__ */ new Map();
-  const doors = [];
-  let i = 0;
-  forEachCell(d, (x, y, z, key) => {
-    let info = byKey.get(key);
-    if (!info) {
-      const kind2 = kindOf(key, reg);
-      const id = keyId(key);
-      const s = id.endsWith("_door") ? parseState(key, reg) : void 0;
-      const lower = s?.ok === true && s.value.props["half"] === "lower" ? { facing: s.value.props["facing"] ?? "north", id } : void 0;
-      info = { kind: kind2, roof: kind2 === SOLID && !id.endsWith("_leaves"), door: lower };
-      byKey.set(key, info);
-    }
-    kinds[i++] = info.kind;
-    if (info.roof) roof2[x + z * W] = y;
-    if (info.door) doors.push({ pos: [x, y, z], ...info.door });
-  });
-  const kind = (x, y, z) => y < 0 ? SOLID : x < 0 || z < 0 || x >= W || z >= L || y >= H ? OPEN : kinds[x + z * W + y * W * L] ?? OPEN;
-  const free = (k) => k === OPEN || k === CLIMB;
-  return {
-    size: d.size,
-    doors,
-    stand: (x, y, z) => free(kind(x, y, z)) && free(kind(x, y + 1, z)) && (kind(x, y - 1, z) === SOLID || kind(x, y, z) === CLIMB),
-    covered: (x, y, z) => x >= 0 && z >= 0 && x < W && z < L && (roof2[x + z * W] ?? -1) > y
-  };
-}
-var MAX_STOREYS = 4;
-function storeys(m, from = [0, 0, 0], to = [m.size[0] - 1, m.size[1] - 1, m.size[2] - 1]) {
-  const levels = [];
-  for (let y = from[1]; y <= to[1]; y++) {
-    let n = 0;
-    for (let z = from[2]; z <= to[2]; z++) for (let x = from[0]; x <= to[0]; x++) if (m.covered(x, y, z) && m.stand(x, y, z)) n++;
-    if (n > 0) levels.push({ y, n });
-  }
-  levels.sort((a, b) => b.n - a.n || a.y - b.y);
-  const enough = Math.max(6, (levels[0]?.n ?? 0) * 0.2);
-  const out = [];
-  for (const { y, n } of levels) {
-    if (n >= enough && out.length < MAX_STOREYS && out.every((o) => Math.abs(o - y) >= 3)) out.push(y);
-  }
-  return out.sort((a, b) => a - b);
 }
 
 // ../core/src/schem/schem.ts
@@ -34735,20 +34986,20 @@ function makeInstance(p, source, meta2) {
   };
 }
 function readInstancesFile(file, ctx) {
-  let text;
+  let text2;
   try {
     const st = ctx.stat(file);
     if (st === void 0) return mok([]);
     if (!st.isFile || st.size > MAX_INSTANCES_JSON) {
       return mfail("bad_params", `${file} is not a regular file under 1 MiB`);
     }
-    text = ctx.readFile(file);
+    text2 = ctx.readFile(file);
   } catch (e) {
     return errCode2(e) === "ENOENT" ? mok([]) : mfail("bad_params", `cannot read ${file}: ${errMsg2(e)}`);
   }
   let json;
   try {
-    json = JSON.parse(text);
+    json = JSON.parse(text2);
   } catch (e) {
     return mfail("bad_params", `${file} is not valid JSON: ${errMsg2(e)}`);
   }
@@ -34905,7 +35156,7 @@ var DraftStore = class {
       return mfail("bad_params", `could not reserve a draft id in ${this.dir}: ${errMsg3(e)}`);
     }
   }
-  create(name, size, palette) {
+  create(name, size, palette, type = "other") {
     const id = this.allocateId(name);
     if (!id.ok) return id;
     const d = createDraft(id.value, name, size, palette, this.reg);
@@ -34916,11 +35167,11 @@ var DraftStore = class {
       }
       return mfail(d.error.code, d.error.message, d.error.allowed);
     }
-    return this.add(d.value);
+    return this.add(d.value, type);
   }
   /** Registers a draft whose id came from allocateId (e.g. a loaded schematic) and writes it. */
-  add(draft) {
-    const e = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0 };
+  add(draft, type = "other") {
+    const e = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0, type };
     this.mem.set(draft.id, e);
     this.save(e);
     return mok(e);
@@ -34931,16 +35182,16 @@ var DraftStore = class {
     const hit = this.mem.get(id);
     if (hit) return mok(hit);
     const path3 = this.file(id);
-    let text;
+    let text2;
     try {
-      text = readFileSync8(path3, "utf8");
+      text2 = readFileSync8(path3, "utf8");
     } catch (e2) {
       return errCode3(e2) === "ENOENT" ? notFound() : mfail("bad_params", `could not read ${path3}: ${errMsg3(e2)}`);
     }
     const bad = (why) => mfail("bad_params", `corrupt draft file ${path3}: ${why}`);
     let json;
     try {
-      json = JSON.parse(text);
+      json = JSON.parse(text2);
     } catch (e2) {
       return bad(errMsg3(e2));
     }
@@ -34955,7 +35206,8 @@ var DraftStore = class {
     const d = deserializeDraft(rec["draft"], this.reg);
     if (!d.ok) return bad(d.error.message);
     if (d.value.id !== id) return bad(`draft id "${d.value.id}" does not match the file name.`);
-    const e = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds };
+    const type = isBuildType(rec["type"]) ? rec["type"] : "other";
+    const e = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds, type };
     this.mem.set(id, e);
     return mok(e);
   }
@@ -34970,7 +35222,8 @@ var DraftStore = class {
           editSeq: e.editSeq,
           reviewSeq: e.reviewSeq,
           rounds: e.rounds,
-          sectionRounds: e.sectionRounds
+          sectionRounds: e.sectionRounds,
+          type: e.type
         })
       );
       return r.ok ? void 0 : `warning: autosave failed: ${r.error.message}`;
@@ -35097,10 +35350,11 @@ var handlers = {
   },
   new_draft: (args, ctx) => {
     const palette = typeof args["palette"] === "object" && args["palette"] !== null ? args["palette"] : {};
-    const e = ctx.store.create(str(args, "name"), args["size"], palette);
+    const type = isBuildType(args["type"]) ? args["type"] : "other";
+    const e = ctx.store.create(str(args, "name"), args["size"], palette, type);
     if (!e.ok) return errorOutput(e.error);
     const { id, size, palette: p } = e.value.draft;
-    return textOutput({ draft: id, size, palette: p });
+    return textOutput({ draft: id, size, type, palette: p }, checklist(type));
   },
   set_blocks: editOp("set_blocks"),
   apply_ops: applyOps,
@@ -35116,7 +35370,7 @@ var handlers = {
     const r = slice(e.draft, str(args, "axis"), Number(args["index"]), ctx.reg);
     return r.ok ? { content: [{ type: "text", text: r.value }] } : errorOutput(r.error);
   }),
-  lint: (args, ctx) => withDraft(args, ctx, (e) => textOutput(lint(e.draft, ctx.reg))),
+  lint: (args, ctx) => withDraft(args, ctx, (e) => textOutput(lint(e.draft, ctx.reg, e.type))),
   diff: (args, ctx) => withDraft(args, ctx, (e) => {
     const r = diff(e.draft, str(args, "checkpoint"), ctx.reg);
     return r.ok ? textOutput(r.value) : errorOutput(r.error);
@@ -35173,7 +35427,7 @@ function submitForReview(args, ctx) {
       );
     }
     autoShape(entry.draft, ctx.reg);
-    const report = lint(entry.draft, ctx.reg);
+    const report = lint(entry.draft, ctx.reg, entry.type);
     let target = entry.draft;
     let origin = [0, 0, 0];
     if (region) {
@@ -35183,7 +35437,7 @@ function submitForReview(args, ctx) {
       origin = c.value.origin;
     }
     const inside = (p) => p[0] >= origin[0] && p[0] < origin[0] + target.size[0] && p[1] >= origin[1] && p[1] < origin[1] + target.size[1] && p[2] >= origin[2] && p[2] < origin[2] + target.size[2];
-    const issues = region ? report.issues.filter((i) => inside(i.pos)) : report.issues;
+    const issues = region ? report.issues.filter((i) => inside(i.pos) && !WHOLE_BUILD_RULES.has(i.rule)) : report.issues;
     const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
     const tag = region ? `s${round}` : `r${round}`;
     const to = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
@@ -35237,6 +35491,7 @@ ${files.map((f) => f.path).join("\n")}`,
       doors.length > 0 ? `Doors, numbered as on the top and floor renders:
 ${doors.slice(0, MAX_DOORS).map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`).join("\n")}${doors.length > MAX_DOORS ? `
 and ${doors.length - MAX_DOORS} more` : ""}` : "Doors: none",
+      checklist(entry.type),
       `Brief:
 ${str2(args, "brief")}`,
       `Critic prompt:
@@ -35255,7 +35510,7 @@ function finalize2(args, ctx) {
     }
     const clone2 = cloneDraft(entry.draft);
     autoShape(clone2, ctx.reg);
-    const report = lint(clone2, ctx.reg);
+    const report = lint(clone2, ctx.reg, entry.type);
     if (report.errors > 0) {
       const lines = report.issues.filter((i) => i.severity === "error").map((i) => `${i.rule}: ${i.message}`);
       return fail2("bad_params", `lint found ${report.errors} errors; fix them and submit_for_review again:
@@ -35431,7 +35686,7 @@ function loadSchematic(args, ctx) {
     release();
     return fail2("too_large", `remix supports up to ${MAX_SIZE.join("x")}; this schematic is ${draft.size.join("x")}`);
   }
-  const added = ctx.store.add(draft);
+  const added = ctx.store.add(draft, isBuildType(args["type"]) ? args["type"] : "other");
   if (!added.ok) return errorOutput(added.error);
   const safe = warnings.filter((w) => w.length <= 128 && SAFE_WARNING_RE.test(w));
   const hidden = warnings.length - safe.length;

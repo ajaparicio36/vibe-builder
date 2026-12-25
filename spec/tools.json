@@ -552,13 +552,26 @@
     {
       "name": "new_draft",
       "group": "Draft",
-      "description": "Starts an empty draft (max 64x64x64) and sets its palette roles; returns the draft id. Roles let later calls say @wall instead of a full state.",
+      "description": "Starts an empty draft (up to 256x192x256) for one type of build and sets its palette roles; returns the draft id and the checklist for that type. Roles let later calls say @wall instead of a full state.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "name": {
             "$ref": "#/$defs/Name",
             "description": "Name for the draft."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "house",
+              "hall",
+              "castle",
+              "tower",
+              "bridge",
+              "decoration",
+              "other"
+            ],
+            "description": "What is being built. house, hall (barn, church, shop, station), castle and tower must have an entrance and rooms a player can walk to, and a tower a way up. bridge needs a deck that can be walked end to end. decoration (statue, fountain, ship, tree) is not entered. other gets only the general checks."
           },
           "size": {
             "description": "Draft size [x, y, z] in blocks: x and z 1..256, y 1..192.",
@@ -598,6 +611,7 @@
         },
         "required": [
           "name",
+          "type",
           "size",
           "palette"
         ],
@@ -1413,6 +1427,19 @@
             "maxLength": 255,
             "pattern": "^(?!\\.)(?!.*\\.\\.)[^/\\\\\\u0000-\\u001f]+$",
             "description": "Schematic name as list_schematics returns it, e.g. Castle Final. No /, \\ or .. and no leading dot."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "house",
+              "hall",
+              "castle",
+              "tower",
+              "bridge",
+              "decoration",
+              "other"
+            ],
+            "description": "What the schematic is, to turn on the checks for that type: see new_draft. Default other."
           }
         },
         "required": [

@@ -43,7 +43,7 @@ const fixture = JSON.parse(
 ) as Fixture;
 
 function newDraft(c: Ctx, name = "wall"): string {
-  const o = call(c, "new_draft", { name, size: fixture.size, palette: fixture.palette });
+  const o = call(c, "new_draft", { name, type: "other", size: fixture.size, palette: fixture.palette });
   expect(o.isError).toBeUndefined();
   return (json(o) as { draft: string }).draft;
 }
@@ -176,7 +176,7 @@ describe("inspect and history", () => {
 describe("render", () => {
   it("returns a PNG and does not mutate the live draft", () => {
     const c = ctx();
-    const o = call(c, "new_draft", { name: "fence", size: [4, 2, 1], palette: { f: "minecraft:oak_fence" } });
+    const o = call(c, "new_draft", { name: "fence", type: "other", size: [4, 2, 1], palette: { f: "minecraft:oak_fence" } });
     const id = (json(o) as { draft: string }).draft;
     call(c, "fill", { draft: id, from: [0, 0, 0], to: [3, 0, 0], block: "@f", mode: "solid" });
     const e = c.store.get(id);

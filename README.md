@@ -14,6 +14,7 @@ Status: usable from source. Nothing is released yet, so you build the mod yourse
 - Drafts up to 256 wide (x), 192 high (y) and 256 long (z). Anything over 64 blocks on a side is built and reviewed in sections of up to 64, then the whole build gets a final review.
 - Every block state is checked against the 26.4 block registry, and connecting blocks (fences, panes, walls, stairs) are shaped for you.
 - Lint catches floating pieces, sand with nothing under it, torches and plants with nothing to hold them, half doors and beds, loose water, sealed rooms with no way in, and blocked doors before a build is finalized.
+- Each build has a type (house, hall, castle, tower, bridge, decoration) with its own rules. Code walks through houses and towers like a player would, and across bridges from end to end.
 - Windows default to full glass blocks. Ask for glass panes in your brief if you want them.
 
 ## Requirements

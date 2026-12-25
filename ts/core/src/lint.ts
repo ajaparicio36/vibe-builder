@@ -2,6 +2,8 @@ import { FALLING_TYPES } from "./data/falling-types.js";
 import { forEachCell, getKey, type Draft } from "./draft.js";
 import { isAirKey, keyId } from "./inspect.js";
 import type { Registry } from "./registry.js";
+import { typeIssues, type BuildType } from "./build-type.js";
+import { walkMap } from "./walk.js";
 import { facingVector } from "./rotate.js";
 import { parseState } from "./state.js";
 import type { Facing, Vec3 } from "./types.js";
@@ -14,7 +16,12 @@ export type LintRule =
   | "loose_fluid"
   | "detached"
   | "no_entrance"
-  | "blocked_door";
+  | "blocked_door"
+  | "no_interior"
+  | "unreachable_room"
+  | "dark_storey"
+  | "no_way_up"
+  | "broken_deck";
 
 export interface LintIssue {
   severity: "error" | "warning";
@@ -166,7 +173,8 @@ function posText(x: number, y: number, z: number): string {
   return `${x},${y},${z}`;
 }
 
-export function lint(d: Draft, reg: Registry): LintReport {
+/** `type` turns on the checks for that kind of build; "other" keeps only the ones every build needs. */
+export function lint(d: Draft, reg: Registry, type: BuildType = "other"): LintReport {
   const [W, H, L] = d.size;
   const n = W * H * L;
   const occ = new Uint8Array(n);
@@ -297,25 +305,6 @@ export function lint(d: Draft, reg: Registry): LintReport {
       }
     }
 
-    // Blocked door: a solid block right in front of or behind the lower half.
-    if (isDoor(name) && half === "lower" && facing) {
-      const [dx, dz] = facingVector(facing);
-      const sides = [
-        [x + dx, z + dz],
-        [x - dx, z - dz],
-      ] as const;
-      for (const [sx, sz] of sides) {
-        if (solidAt(sx, y, sz) && doorAt[sx + sz * W + y * W * L] !== 1) {
-          warnings.push({
-            severity: "warning",
-            rule: "blocked_door",
-            pos: [x, y, z],
-            message: `${name} at ${at} is blocked by a block at ${posText(sx, y, sz)}. Clear that cell so the door can be walked through.`,
-          });
-        }
-      }
-    }
-
     // Loose fluid: source level 0 with air to the sides or below.
     if (info.fluid) {
       const leaks: string[] = [];
@@ -439,7 +428,8 @@ export function lint(d: Draft, reg: Registry): LintReport {
     rmax[1] = Math.max(rmax[1], y);
     rmax[2] = Math.max(rmax[2], z);
   }
-  if (room >= ROOM_MIN) {
+  // Types people enter get the stricter walking check in typeIssues instead.
+  if (room >= ROOM_MIN && (type === "other" || type === "bridge")) {
     error(
       "no_entrance",
       rmin[0],
@@ -448,6 +438,8 @@ export function lint(d: Draft, reg: Registry): LintReport {
       `The enclosed space at ${posText(...rmin)}..${posText(...rmax)} (${room} floor cells) has no way in: no door or opening connects it to the outside. Place a door in an outer wall at floor level (place feature door).`,
     );
   }
+
+  for (const i of typeIssues(walkMap(d, reg), type)) (i.severity === "error" ? errors : warnings).push(i);
 
   return {
     errors: errors.length,

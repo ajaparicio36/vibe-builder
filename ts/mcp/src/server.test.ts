@@ -88,7 +88,7 @@ function text(r: Reply): string {
 }
 
 async function build(c: Client, name = "wall"): Promise<string> {
-  const d = await call(c, "new_draft", { name, size: fixture.size, palette: fixture.palette });
+  const d = await call(c, "new_draft", { name, type: "other", size: fixture.size, palette: fixture.palette });
   expect(d.isError).toBeUndefined();
   const id = json(d)["draft"] as string;
   const r = await call(c, "apply_ops", { draft: id, ops: fixture.ops });
@@ -102,7 +102,7 @@ const tweak = (c: Client, id: string): Promise<Reply> =>
 describe("server", () => {
   it("section reviews render only the region, keep the round count and do not unlock finalize", async () => {
     const { client, work } = await start();
-    const d = await call(client, "new_draft", { name: "big", size: [80, 6, 6], palette: { wall: "stone" } });
+    const d = await call(client, "new_draft", { name: "big", type: "other", size: [80, 6, 6], palette: { wall: "stone" } });
     const id = json(d)["draft"] as string;
     await call(client, "apply_ops", { draft: id, ops: [{ op: "fill", from: [0, 0, 0], to: [79, 0, 5], block: "@wall" }] });
     const s = await call(client, "submit_for_review", { draft: id, brief: "a long wall", region: { from: [70, 0, 0], to: [20, 5, 5] } });
@@ -132,7 +132,7 @@ describe("server", () => {
     const unknown = await call(client, "nope", {});
     expect(unknown.isError).toBe(true);
     expect(text(unknown)).toContain("unknown tool");
-    const big = await call(client, "new_draft", { name: "x", size: [257, 1, 1], palette: {} });
+    const big = await call(client, "new_draft", { name: "x", type: "other", size: [257, 1, 1], palette: {} });
     expect(big.isError).toBe(true);
     expect(text(big)).toContain("bad_params");
   }, 30_000);

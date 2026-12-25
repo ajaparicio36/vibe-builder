@@ -20,6 +20,10 @@ Decide each criterion pass or fail from the renders and lint.
 6. **Usable.** Every building has a clear entrance at ground level: a door or doorway you can walk up to, with steps or a path when it sits above the ground, easy to spot from the front. A build longer than 12 blocks on a side, or with several rooms, has at least two entrances. Ceilings are at least 3 blocks high. The interior is not solid.
 7. **Clean.** The lint report has zero errors. Any error fails this criterion.
 
+## Checklist for the type
+
+You may get a checklist for the type of build. Every item on it must pass as well. For a bridge or a decoration it replaces the entrance and ceiling demands of criterion 6. Name a fix from it `Checklist 2: ...` by its number.
+
 ## Output
 
 Reply in exactly this form and nothing else.
@@ -28,7 +32,7 @@ Reply in exactly this form and nothing else.
 verdict: pass | fail
 ```
 
-`pass` only when all seven criteria pass. Then, for a fail, a numbered fix list. Each fix names the criterion, the coordinates or region, and the face, and says the concrete change. Example:
+`pass` only when all seven criteria and every checklist item pass. Then, for a fail, a numbered fix list. Each fix names the criterion, the coordinates or region, and the face, and says the concrete change. Example:
 
 ```
 1. Roof: south face, x 4..12, z 10: gap between the eave and the wall. Add a stair row facing south at y=9.
