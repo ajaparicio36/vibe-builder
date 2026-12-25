@@ -156,6 +156,61 @@ class DiffIndexTest {
 		assertEquals(full.missing(), d.missing());
 	}
 
+	@Test
+	void airCostsNoBudgetButCapsOneCallAt32TimesIt() {
+		int[] cells = new int[65 * 3 * 7]; // 1365 cells, 32 * 4 looked at per call
+		cells[0] = 1;
+		cells[700] = 1;
+		cells[cells.length - 1] = 1;
+		Schematic s = new Schematic("t", 65, 3, 7, new BlockState[] {AIR, STONE}, cells, 0, Map.of());
+		FakeWorld w = new FakeWorld();
+		w.blocks.put(BlockPos.ZERO, STONE);
+		DiffIndex d = new DiffIndex(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE));
+		d.startBuild();
+		int v = d.version();
+		int steps = 1;
+		while (!d.buildStep(w, 4)) {
+			steps++;
+		}
+		assertEquals(11, steps); // ceil(1365 / 128)
+		assertEquals(v + steps, d.version());
+		assertEquals(3, d.total());
+		assertEquals(1, d.correct());
+		assertEquals(2, d.missing());
+	}
+
+	@Test
+	void budgetedMixedBuildMatchesFullBuild() {
+		int[] cells = new int[20 * 5 * 20];
+		for (int i = 0; i < cells.length; i += 3) {
+			cells[i] = 1; // 667 non-air cells
+		}
+		Schematic s = new Schematic("t", 20, 5, 20, new BlockState[] {AIR, STONE}, cells, 0, Map.of());
+		FakeWorld w = new FakeWorld();
+		w.blocks.put(new BlockPos(0, 0, 0), STONE);
+		w.blocks.put(new BlockPos(3, 0, 0), Blocks.DIRT.defaultBlockState());
+		Placement p = at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE);
+		DiffIndex d = new DiffIndex(s, p);
+		d.startBuild();
+		int[] compared = {0};
+		DiffIndex.WorldView counting = pos -> {
+			compared[0]++;
+			return w.get(pos);
+		};
+		int steps = 1;
+		while (!d.buildStep(counting, 7)) {
+			assertEquals(7 * steps, compared[0]);
+			steps++;
+		}
+		DiffIndex full = built(s, p, w);
+		assertEquals(96, steps); // ceil(667 / 7)
+		assertEquals(667, d.total());
+		assertEquals(full.correct(), d.correct());
+		assertEquals(full.wrong(), d.wrong());
+		assertEquals(full.missing(), d.missing());
+		assertEquals(full.remaining(1), d.remaining(1));
+	}
+
 	private static void assertInvariant(DiffIndex d) {
 		int sum = 0;
 		for (int p = 0; p < d.paletteSize(); p++) {

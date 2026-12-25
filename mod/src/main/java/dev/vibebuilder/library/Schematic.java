@@ -5,7 +5,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A loaded schematic. {@code cells} holds a palette index per cell at {@code x + z * width + y * width * length}.
- * The arrays are shared, not copied (up to 16M cells): callers must treat them as read-only.
+ * The arrays are shared, not copied (up to about 104M cells): callers must treat them as read-only.
  * Block entities are not kept yet; VB-10 adds what paste needs.
  *
  * @param skipped palette state string -> number of cells that became air because the state could not be resolved

@@ -65,7 +65,7 @@ public final class DiffIndex {
 		}
 	}
 
-	/** Allocates the status array (lazily, so a PLACING-only index costs nothing) and resets all counters. */
+	/** Allocates the status array (not done at construction) and resets all counters. */
 	public void startBuild() {
 		status = new byte[cellCount];
 		cursor = 0;
@@ -77,26 +77,35 @@ public final class DiffIndex {
 		version++;
 	}
 
-	/** Checks up to {@code budget} cells in index order; true when every cell is built. */
+	/**
+	 * Builds cells in index order, comparing up to {@code budget} non-air cells with the world. Air cells are free, but one
+	 * call looks at no more than {@code 32 * budget} cells. True when every cell is built.
+	 */
 	public boolean buildStep(WorldView w, int budget) {
 		if (status == null) {
 			return false;
 		}
-		int end = (int) Math.min((long) cursor + budget, cellCount);
+		int end = (int) Math.min(cursor + 32L * budget, cellCount);
 		int wl = placement.length() * placement.width();
 		int width = placement.width();
 		int[] cells = schematic.cells();
-		for (int i = cursor; i < end; i++) {
+		int compared = 0;
+		int i = cursor;
+		for (; i < end; i++) {
 			BlockState target = transformed[cells[i]];
-			Matcher.Status st = target.isAir()
-				? Matcher.Status.IGNORED
-				: Matcher.match(target, w.get(placement.toWorld(i % width, i / wl, i % wl / width)));
-			set(i, st);
+			if (target.isAir()) {
+				set(i, Matcher.Status.IGNORED);
+			} else if (compared < budget) {
+				compared++;
+				set(i, Matcher.match(target, w.get(placement.toWorld(i % width, i / wl, i % wl / width))));
+			} else {
+				break;
+			}
 		}
-		if (end > cursor) {
+		if (i > cursor) {
 			version++;
 		}
-		cursor = end;
+		cursor = i;
 		built = cursor >= cellCount;
 		return built;
 	}

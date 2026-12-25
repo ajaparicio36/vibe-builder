@@ -4,7 +4,6 @@ import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.library.Schematic;
 import java.util.ArrayDeque;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
@@ -19,7 +18,8 @@ import org.jspecify.annotations.Nullable;
  * {@link #start}, {@link #undo} and {@link #takeCompletion}).
  */
 public final class PasteService {
-	public static final int MAX_SIDE = 256;
+	public static final int MAX_SIDE = 512;
+	/** Changed cells per tick; see {@link PasteJob#step}. */
 	public static final int CELLS_PER_TICK = 4096;
 
 	public record Request(UUID player, Schematic schematic, Placement placement, boolean creative, boolean permitted) {}
@@ -32,7 +32,7 @@ public final class PasteService {
 
 	public record Progress(UUID player, String name, boolean undo, int percent) {}
 
-	private record Snapshot(String name, String dimension, BoundingBox box, List<PasteJob.Saved> saved) {}
+	private record Snapshot(String name, String dimension, PasteJob.Saved saved) {}
 
 	private final Map<UUID, Snapshot> snapshots = new HashMap<>();
 	private final Queue<Completion> completions = new ArrayDeque<>();
@@ -77,7 +77,7 @@ public final class PasteService {
 
 	/**
 	 * Refuses with {@code busy}, {@code nothing_to_undo}, {@code no_dimension}, {@code not_loaded}; starts with
-	 * {@code undo_started} (name, cells). Only the stored dimension key and box are used.
+	 * {@code undo_started} (name, changed cells). Only the stored dimension key and saved cells are used.
 	 */
 	public Result undo(UUID player, Function<String, @Nullable BlockSink> sinkForDimension) {
 		if (running != null) {
@@ -91,10 +91,11 @@ public final class PasteService {
 		if (sink == null) {
 			return refuse("no_dimension", snap.dimension());
 		}
-		if (!columnsLoaded(sink, snap.box())) {
+		PasteJob job = PasteJob.undo(snap.name(), snap.dimension(), snap.saved());
+		if (!columnsLoaded(sink, job.box())) {
 			return refuse("not_loaded");
 		}
-		running = PasteJob.undo(snap.name(), snap.dimension(), snap.box(), snap.saved());
+		running = job;
 		runningPlayer = player;
 		return new Result(true, key("undo_started"), new Object[] {snap.name(), snap.saved().size()});
 	}
@@ -122,7 +123,7 @@ public final class PasteService {
 		if (job != null && player != null) {
 			BlockSink sink = sinkForDimension.apply(job.dimension());
 			if (sink != null) {
-				(job.isUndo() ? job : PasteJob.undo(job.name(), job.dimension(), job.box(), job.saved()))
+				(job.isUndo() ? job : PasteJob.undo(job.name(), job.dimension(), job.saved()))
 					.step(sink, Integer.MAX_VALUE);
 			}
 		}
@@ -156,7 +157,7 @@ public final class PasteService {
 		} else if (job.changed() == 0) {
 			completions.add(new Completion(player, key("nothing_changed"), new Object[] {job.name()}));
 		} else {
-			snapshots.put(player, new Snapshot(job.name(), job.dimension(), job.box(), job.saved()));
+			snapshots.put(player, new Snapshot(job.name(), job.dimension(), job.saved()));
 			completions.add(new Completion(player, key("done"), new Object[] {job.name(), job.changed()}));
 		}
 	}
