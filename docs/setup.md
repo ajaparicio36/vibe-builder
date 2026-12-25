@@ -192,7 +192,7 @@ Paste works only when all of this is true:
 - Every chunk of the build area is loaded. For a wide build, lock the hologram, fly to the middle, and set the render distance to more than half the build's width in chunks (18 or more for 512 blocks).
 - No other paste is running.
 
-Paste runs in batches, with progress on the action bar. A city-sized paste takes a few minutes, and Minecraft should have 6 GB of memory or more for it. Undo keeps one level. A new paste replaces the saved undo once it has changed something. Entities inside the area are not saved for undo. Undo data is lost when you quit the world.
+Paste runs in batches, with progress on the action bar. A city-sized paste takes a few minutes, and Minecraft should have 6 GB of memory or more for it. The world keeps running meanwhile, so water or lava next to the area can flow in: pick a dry place, not one below sea level. Undo keeps one level. A new paste replaces the saved undo once it has changed something. Entities inside the area are not saved for undo. Undo data is lost when you quit the world.
 
 ## Troubleshooting
 
