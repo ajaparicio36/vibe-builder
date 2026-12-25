@@ -187,10 +187,12 @@ Paste works only when all of this is true:
 - You lock the hologram first.
 - You are in creative mode and have command permission. On a single-player world, turn on cheats. On a LAN world, use Open to LAN with Allow Commands.
 - The world runs in your game: single-player, or a LAN world you host. A dedicated server is not supported. Use WorldEdit with the file from `schematics/vibe/` there.
-- The build is at most 256 blocks on each side, fits inside the world height, and sits in loaded chunks.
+- The build is at most 512 blocks on each side, and its file is at most 100 MiB unpacked: about 104 million blocks, air included, and fewer when the build uses more than 128 different block states.
+- The build fits inside the world height. A tall build needs a world whose build height fits it.
+- Every chunk of the build area is loaded. For a wide build, lock the hologram, fly to the middle, and set the render distance to more than half the build's width in chunks (18 or more for 512 blocks).
 - No other paste is running.
 
-Paste runs in batches, with progress on the action bar. Undo keeps one level. A new paste replaces the saved undo. Entities inside the area are not saved for undo. Undo data is lost when you quit the world.
+Paste runs in batches, with progress on the action bar. A city-sized paste takes a few minutes, and Minecraft should have 6 GB of memory or more for it. Undo keeps one level. A new paste replaces the saved undo once it has changed something. Entities inside the area are not saved for undo. Undo data is lost when you quit the world.
 
 ## Troubleshooting
 
@@ -205,9 +207,9 @@ Paste runs in batches, with progress on the action bar. Undo keeps one level. A 
 | "Lock a hologram first, then paste" | Press `Enter` on a loaded hologram, then paste |
 | "Paste needs a world running in this game" | You are on a dedicated server. Use WorldEdit with the `.schem` |
 | Paste refused: not creative, or no permission | Switch to creative. Turn on cheats for the world |
-| "Move closer: part of the build area is not loaded" | Walk closer so every chunk of the build is loaded |
+| "Part of the build area is not loaded: move to its middle or raise the render distance" | Lock the hologram, fly to the middle of the build, and raise the render distance to more than half its width in chunks |
 | "Already built, nothing to paste" | The world already matches the schematic |
-| Paste refused: too large or out of bounds | The build is over 256 blocks on a side, or it is above or below the world. Move it with the nudge keys |
+| Paste refused: too large or out of bounds | The build is over 512 blocks on a side, or it is above or below the world. Move it with the nudge keys |
 | `B` shows "No active schematic" | Lock a hologram first |
 
 ## Privacy

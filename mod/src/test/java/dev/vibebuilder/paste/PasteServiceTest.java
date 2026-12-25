@@ -252,7 +252,7 @@ class PasteServiceTest {
 		assertEquals("vibebuilder.paste.no_permission",
 			svc.start(new PasteService.Request(PLAYER, s, at(s, origin), true, false), sink).key());
 
-		Schematic wide = solid(257, 1, 1, STONE);
+		Schematic wide = solid(513, 1, 1, STONE);
 		assertEquals("vibebuilder.paste.too_large", svc.start(req(wide, origin), sink).key());
 
 		assertEquals("vibebuilder.paste.out_of_bounds", svc.start(req(s, new BlockPos(0, 319, 0)), sink).key());
@@ -334,10 +334,122 @@ class PasteServiceTest {
 		PasteJob job = PasteJob.paste(s, at(s, new BlockPos(0, 64, 0)), "overworld");
 		assertFalse(job.step(sink, 4));
 		assertEquals(4, job.changed());
-		PasteJob undo = PasteJob.undo("test", "overworld", job.box(), job.saved());
+		PasteJob undo = PasteJob.undo("test", "overworld", job.saved());
 		assertTrue(undo.step(sink, 4096));
 		assertTrue(sink.states.values().stream().allMatch(BlockState::isAir));
 		assertSame(AIR, sink.get(new BlockPos(0, 64, 0)));
+	}
+
+	@Test
+	void wideBuildsUpToTheLimitAreAccepted() {
+		FakeSink sink = new FakeSink("overworld");
+		PasteService svc = new PasteService();
+		assertTrue(svc.start(req(solid(257, 1, 1, STONE), new BlockPos(0, 64, 0)), sink).ok());
+		tickUntilDone(svc, sink);
+		assertTrue(svc.start(req(solid(512, 1, 1, DIRT), new BlockPos(0, 64, 0)), sink).ok());
+	}
+
+	/** All air except the given cells, which are stone. */
+	private static Schematic airWithStone(int w, int h, int l, int... stone) {
+		int[] cells = new int[w * h * l];
+		for (int i : stone) {
+			cells[i] = 1;
+		}
+		return new Schematic("test", w, h, l, new BlockState[] {AIR, STONE}, cells, 0, Map.of());
+	}
+
+	@Test
+	void airIsSkippedFastAndUndone() {
+		FakeSink sink = new FakeSink("overworld");
+		BlockPos terrain = new BlockPos(499, 64, 499); // the last cell: air replaces it
+		sink.states.put(terrain, CHEST);
+		sink.blockEntities.put(terrain, new Be("terrain"));
+		PasteService svc = new PasteService();
+		Schematic s = airWithStone(500, 1, 500, 0, 70_000);
+		assertTrue(svc.start(req(s, new BlockPos(0, 64, 0)), sink).ok());
+
+		assertEquals(4, tickUntilDone(svc, sink)); // ceil(250000 / 65536)
+		assertEquals(3, drain(svc).args()[1]);
+		assertEquals(AIR, sink.get(terrain));
+
+		assertTrue(svc.undo(PLAYER, only(sink)).ok());
+		tickUntilDone(svc, sink);
+		assertEquals(CHEST, sink.get(terrain));
+		assertEquals(new Be("terrain"), sink.blockEntities.get(terrain));
+		assertTrue(sink.states.entrySet().stream().allMatch(e -> e.getKey().equals(terrain) || e.getValue().isAir()));
+	}
+
+	@Test
+	void unloadedChunkInAnAirStretchPauses() {
+		FakeSink sink = new FakeSink("overworld");
+		PasteService svc = new PasteService();
+		assertTrue(svc.start(req(airWithStone(40, 1, 1, 39), new BlockPos(0, 64, 0)), sink).ok());
+		sink.loaded = p -> p.getX() < 16;
+		svc.tick(only(sink));
+		svc.tick(only(sink));
+		assertEquals(40, svc.progress().percent());
+		sink.loaded = p -> true;
+		tickUntilDone(svc, sink);
+		assertEquals(1, drain(svc).args()[1]);
+	}
+
+	@Test
+	void undoAfterARotatedAndMirroredPasteRestoresEveryCell() {
+		FakeSink sink = new FakeSink("overworld");
+		Schematic s = solid(3, 2, 5, STONE);
+		Placement placement = new Placement(new BlockPos(0, 64, 0), Rotation.CLOCKWISE_90, Mirror.LEFT_RIGHT, 3, 2, 5);
+		// 5 x 2 x 3 once turned; every cell differs in its block entity, and some already match the target
+		for (BlockPos p : BlockPos.betweenClosed(0, 64, 0, 4, 65, 2)) {
+			BlockPos pos = p.immutable();
+			sink.states.put(pos, pos.getX() == 2 ? STONE : pos.getZ() == 1 ? DIRT : CHEST);
+			sink.blockEntities.put(pos, new Be(pos.toShortString()));
+		}
+		Map<BlockPos, BlockState> states = new HashMap<>(sink.states);
+		Map<BlockPos, Object> blockEntities = new HashMap<>(sink.blockEntities);
+
+		PasteService svc = new PasteService();
+		assertTrue(svc.start(new PasteService.Request(PLAYER, s, placement, true, true), sink).ok());
+		tickUntilDone(svc, sink);
+		assertEquals(24, drain(svc).args()[1]);
+		assertTrue(sink.states.values().stream().allMatch(state -> state == STONE));
+
+		assertTrue(svc.undo(PLAYER, only(sink)).ok());
+		tickUntilDone(svc, sink);
+		assertEquals(states, sink.states);
+		assertEquals(blockEntities, sink.blockEntities);
+	}
+
+	// 512 x 65 x 512 = 17,039,360 cells: more than wouldChange scans
+
+	@Test
+	void aDifferencePastTheScanLimitIsStillPasted() {
+		FakeSink sink = new FakeSink("overworld");
+		PasteService svc = new PasteService();
+		Schematic s = airWithStone(512, 65, 512, 512 * 65 * 512 - 1);
+		assertTrue(svc.start(req(s, new BlockPos(0, 0, 0)), sink).ok());
+		tickUntilDone(svc, sink);
+		PasteService.Completion c = drain(svc);
+		assertEquals("vibebuilder.paste.done", c.key());
+		assertEquals(1, c.args()[1]);
+		assertEquals(STONE, sink.get(new BlockPos(511, 64, 511)));
+	}
+
+	@Test
+	void aMatchingHugePasteChangesNothingAndKeepsTheOlderUndo() {
+		FakeSink sink = new FakeSink("overworld");
+		PasteService svc = new PasteService();
+		BlockPos earlier = new BlockPos(1000, 0, 0);
+		assertTrue(svc.start(req(solid(1, 1, 1, STONE), earlier), sink).ok());
+		tickUntilDone(svc, sink);
+		drain(svc);
+
+		assertTrue(svc.start(req(airWithStone(512, 65, 512), new BlockPos(0, 0, 0)), sink).ok());
+		tickUntilDone(svc, sink);
+		assertEquals("vibebuilder.paste.nothing_changed", drain(svc).key());
+
+		assertTrue(svc.undo(PLAYER, only(sink)).ok());
+		tickUntilDone(svc, sink);
+		assertEquals(AIR, sink.get(earlier));
 	}
 
 	private static PasteService.Completion drain(PasteService svc) {

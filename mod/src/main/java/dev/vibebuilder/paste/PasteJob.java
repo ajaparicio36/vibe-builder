@@ -2,9 +2,9 @@ package dev.vibebuilder.paste;
 
 import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.library.Schematic;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,30 +16,56 @@ import org.jspecify.annotations.Nullable;
  * before it is set) or an undo (saved cells restored newest first). Server thread only.
  */
 public final class PasteJob {
-	/** A cell as it was before the paste touched it. */
-	public record Saved(BlockPos pos, BlockState state, @Nullable Object blockEntity) {}
+	/** The old 256^3 maximum: how far {@link #wouldChange} looks before it just says yes. */
+	private static final int MAX_CHANGE_SCAN = 1 << 24;
+
+	/**
+	 * The changed cells as they were before the paste touched them, oldest first. Compact because a city changes
+	 * millions: a schematic cell index and a state each, block entity data only where there was some.
+	 */
+	public static final class Saved {
+		private final Placement placement;
+		private final IntArrayList cells = new IntArrayList();
+		private final ArrayList<BlockState> states = new ArrayList<>();
+		private final Int2ObjectOpenHashMap<Object> blockEntities = new Int2ObjectOpenHashMap<>();
+
+		private Saved(Placement placement) {
+			this.placement = placement;
+		}
+
+		private void add(int cell, BlockState state, @Nullable Object blockEntity) {
+			if (blockEntity != null) {
+				blockEntities.put(cell, blockEntity);
+			}
+			cells.add(cell);
+			states.add(state);
+		}
+
+		public int size() {
+			// states is added last, so an add that ran out of memory half way is not counted
+			return states.size();
+		}
+	}
 
 	private final String name;
 	private final String dimension;
 	private final BoundingBox box;
 	private final boolean undo;
-	private final List<Saved> saved;
+	private final Saved saved;
 	// paste only
 	private final @Nullable Schematic schematic;
-	private final @Nullable Placement placement;
 	private final BlockState @Nullable [] targets;
 	// paste: next cell index to look at; undo: saved entries still to restore
 	private int cursor;
 
-	private PasteJob(String name, String dimension, BoundingBox box, boolean undo, List<Saved> saved,
-		@Nullable Schematic schematic, @Nullable Placement placement, BlockState @Nullable [] targets, int cursor) {
+	private PasteJob(String name, String dimension, BoundingBox box, boolean undo, Saved saved,
+		@Nullable Schematic schematic, BlockState @Nullable [] targets, int cursor) {
 		this.name = name;
 		this.dimension = dimension;
 		this.box = box;
 		this.undo = undo;
 		this.saved = saved;
 		this.schematic = schematic;
-		this.placement = placement;
 		this.targets = targets;
 		this.cursor = cursor;
 	}
@@ -53,14 +79,13 @@ public final class PasteJob {
 		for (int i = 0; i < targets.length; i++) {
 			targets[i] = placement.transform(schematic.palette()[i]);
 		}
-		return new PasteJob(schematic.name(), dimension, placement.worldBox(), false, new ArrayList<>(),
-			schematic, placement, targets, 0);
+		return new PasteJob(schematic.name(), dimension, placement.worldBox(), false, new Saved(placement),
+			schematic, targets, 0);
 	}
 
 	/** Restores {@code saved} (oldest first, as recorded) in reverse. */
-	public static PasteJob undo(String name, String dimension, BoundingBox box, List<Saved> saved) {
-		List<Saved> copy = List.copyOf(saved);
-		return new PasteJob(name, dimension, box, true, copy, null, null, null, copy.size());
+	public static PasteJob undo(String name, String dimension, Saved saved) {
+		return new PasteJob(name, dimension, saved.placement.worldBox(), true, saved, null, null, saved.size());
 	}
 
 	public String name() {
@@ -79,9 +104,9 @@ public final class PasteJob {
 		return undo;
 	}
 
-	/** Cells snapshotted and set so far (paste), or the entries to restore (undo), oldest first. */
-	public List<Saved> saved() {
-		return Collections.unmodifiableList(saved);
+	/** Cells snapshotted and set so far (paste), or the cells to restore (undo). */
+	public Saved saved() {
+		return saved;
 	}
 
 	/** Cells changed so far (paste) or to restore in total (undo). */
@@ -100,7 +125,9 @@ public final class PasteJob {
 	}
 
 	/**
-	 * Handles up to {@code budget} cells. Stops, without advancing past it, at a cell in an unloaded chunk.
+	 * Changes (paste) or restores (undo) up to {@code budget} cells; a paste also looks at no more than
+	 * {@code 16 * budget}, so long stretches that already match stay cheap. Stops, without advancing past it, at a cell
+	 * in an unloaded chunk.
 	 *
 	 * @return true when the job is finished
 	 */
@@ -108,19 +135,24 @@ public final class PasteJob {
 		return undo ? stepUndo(sink, budget) : stepPaste(sink, budget);
 	}
 
-	/** True when at least one cell of the paste differs from what the sink holds now. */
+	/**
+	 * True when a cell of the paste differs from what the sink holds now, or when the first {@link #MAX_CHANGE_SCAN}
+	 * all match and more remain: scanning a whole city in one tick would freeze the server.
+	 */
 	public boolean wouldChange(BlockSink sink) {
-		for (int i = 0; i < total(); i++) {
+		int scan = Math.min(total(), MAX_CHANGE_SCAN);
+		for (int i = 0; i < scan; i++) {
 			if (sink.get(posAt(i)) != targetAt(i)) {
 				return true;
 			}
 		}
-		return false;
+		return scan < total();
 	}
 
 	private boolean stepPaste(BlockSink sink, int budget) {
 		int total = total();
-		for (int n = 0; n < budget && cursor < total; n++) {
+		long looks = 16L * budget;
+		for (int sets = 0; sets < budget && looks > 0 && cursor < total; looks--) {
 			BlockPos pos = posAt(cursor);
 			if (!sink.isLoaded(pos)) {
 				return false;
@@ -129,8 +161,9 @@ public final class PasteJob {
 			BlockState before = sink.get(pos);
 			if (before != target) {
 				// snapshot immediately before the set, so a block entity edited since the job started is what we save
-				saved.add(new Saved(pos, before, sink.saveBlockEntity(pos)));
+				saved.add(cursor, before, sink.saveBlockEntity(pos));
 				sink.set(pos, target);
+				sets++;
 			}
 			cursor++;
 		}
@@ -139,15 +172,17 @@ public final class PasteJob {
 
 	private boolean stepUndo(BlockSink sink, int budget) {
 		for (int n = 0; n < budget && cursor > 0; n++) {
-			Saved s = saved.get(cursor - 1);
-			if (!sink.isLoaded(s.pos())) {
+			int cell = saved.cells.getInt(cursor - 1);
+			BlockPos pos = posOf(saved.placement, cell);
+			if (!sink.isLoaded(pos)) {
 				return false;
 			}
-			if (sink.get(s.pos()) != s.state()) {
-				sink.set(s.pos(), s.state());
+			BlockState state = saved.states.get(cursor - 1);
+			if (sink.get(pos) != state) {
+				sink.set(pos, state);
 			}
 			// regardless of the state check: set() clears a block entity, and an equal state may carry other data
-			sink.restoreBlockEntity(s.pos(), s.blockEntity());
+			sink.restoreBlockEntity(pos, saved.blockEntities.get(cell));
 			cursor--;
 		}
 		return cursor == 0;
@@ -162,10 +197,13 @@ public final class PasteJob {
 	}
 
 	private BlockPos posAt(int i) {
-		Schematic s = schematic();
-		int x = i % s.width();
-		int rest = i / s.width();
-		return Objects.requireNonNull(placement).toWorld(x, rest / s.length(), rest % s.length());
+		return posOf(saved.placement, i);
+	}
+
+	/** World position of schematic cell {@code i}; the placement has the schematic's size. */
+	private static BlockPos posOf(Placement p, int i) {
+		int rest = i / p.width();
+		return p.toWorld(i % p.width(), rest / p.length(), rest % p.length());
 	}
 
 	private BlockState targetAt(int i) {
