@@ -50,7 +50,7 @@ describe("listTools", () => {
 
 describe("validateArgs", () => {
   it("accepts the fixture new_draft and an apply_ops envelope", () => {
-    const nd = validateArgs("new_draft", { name: "wall", size: fixture.size, palette: fixture.palette });
+    const nd = validateArgs("new_draft", { name: "wall", type: "other", size: fixture.size, palette: fixture.palette });
     expect(nd.ok, message(nd)).toBe(true);
     const ap = validateArgs("apply_ops", { draft: "d", ops: fixture.ops });
     expect(ap.ok, message(ap)).toBe(true);

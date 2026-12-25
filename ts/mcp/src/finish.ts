@@ -4,9 +4,12 @@ import {
   MAX_SIZE,
   type Vec3,
   VERSION,
+  WHOLE_BUILD_RULES,
   autoShape,
+  checklist,
   cloneDraft,
   cropDraft,
+  isBuildType,
   lint,
   materials,
   materialsMarkdown,
@@ -92,7 +95,7 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
       );
     }
     autoShape(entry.draft, ctx.reg); // saved with the commit below, but this is not an edit
-    const report = lint(entry.draft, ctx.reg);
+    const report = lint(entry.draft, ctx.reg, entry.type);
     let target = entry.draft;
     let origin: Vec3 = [0, 0, 0];
     if (region) {
@@ -105,7 +108,8 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
       p[0] >= origin[0] && p[0] < origin[0] + target.size[0] &&
       p[1] >= origin[1] && p[1] < origin[1] + target.size[1] &&
       p[2] >= origin[2] && p[2] < origin[2] + target.size[2];
-    const issues = region ? report.issues.filter((i) => inside(i.pos)) : report.issues;
+    // A section is reviewed before the rest exists, so rules about the whole build wait for the full review.
+    const issues = region ? report.issues.filter((i) => inside(i.pos) && !WHOLE_BUILD_RULES.has(i.rule)) : report.issues;
     const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
     const tag = region ? `s${round}` : `r${round}`;
     const to: Vec3 = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
@@ -167,6 +171,7 @@ function submitForReview(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
             .map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`)
             .join("\n")}${doors.length > MAX_DOORS ? `\nand ${doors.length - MAX_DOORS} more` : ""}`
         : "Doors: none",
+      checklist(entry.type),
       `Brief:\n${str(args, "brief")}`,
       `Critic prompt:\n${critic}`,
       warning,
@@ -186,7 +191,7 @@ function finalize(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     }
     const clone = cloneDraft(entry.draft);
     autoShape(clone, ctx.reg);
-    const report = lint(clone, ctx.reg);
+    const report = lint(clone, ctx.reg, entry.type);
     if (report.errors > 0) {
       const lines = report.issues.filter((i) => i.severity === "error").map((i) => `${i.rule}: ${i.message}`);
       return fail("bad_params", `lint found ${report.errors} errors; fix them and submit_for_review again:\n${lines.slice(0, 50).join("\n")}`);
@@ -389,7 +394,7 @@ function loadSchematic(args: Record<string, unknown>, ctx: Ctx): ToolOutput {
     release();
     return fail("too_large", `remix supports up to ${MAX_SIZE.join("x")}; this schematic is ${draft.size.join("x")}`);
   }
-  const added = ctx.store.add(draft);
+  const added = ctx.store.add(draft, isBuildType(args["type"]) ? args["type"] : "other");
   if (!added.ok) return errorOutput(added.error);
   const safe = warnings.filter((w) => w.length <= 128 && SAFE_WARNING_RE.test(w));
   const hidden = warnings.length - safe.length;

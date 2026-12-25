@@ -21,6 +21,7 @@ export * from "./inspect.js";
 export * from "./data/falling-types.js";
 export * from "./render/index.js";
 export * from "./walk.js";
+export * from "./build-type.js";
 export * from "./schem/nbt.js";
 export * from "./schem/schem.js";
 export * from "./materials.js";

@@ -44,7 +44,18 @@ What happens:
 5. On `fail`, Claude applies the fixes and submits again. A draft gets at most 6 review rounds.
 6. On `pass`, Claude finalizes. This writes the `.schem` file and a materials list. Finalize fails if the lint report has errors or if you edited after the last review.
 
-Windows use full glass blocks unless your brief asks for glass panes. Every build gets a clear entrance at ground level, and builds longer than 12 blocks on a side get at least two. Lint rejects a sealed room with no way in.
+Windows use full glass blocks unless your brief asks for glass panes. Every build gets a clear entrance at ground level, and builds longer than 12 blocks on a side get at least two.
+
+Claude picks a type for each build, and the type sets the rules:
+
+| Type | Checked by code | Judged by the critic |
+|---|---|---|
+| House, hall, castle | You can walk in from outside and reach every big room, no door is blocked, each storey is lit | Clear entrance, windows, rooms or battlements that fit the type |
+| Tower | The same, and there is a way up | Taller than wide, a distinct top |
+| Bridge | You can walk the deck from end to end | Railings, visible supports, smooth ends |
+| Decoration | General checks only | Recognisable from several sides |
+
+A dark storey or a balcony with no door is only a warning. The other problems must be fixed before Claude can finalize.
 
 To change an old build, ask Claude to list your schematics and load one. This starts a new draft from that file with the review rounds reset.
 

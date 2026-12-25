@@ -3,7 +3,9 @@ import {
   autoShape,
   checkpoint,
   cloneDraft,
+  checklist,
   cropDraft,
+  isBuildType,
   diff,
   lint,
   listCheckpoints,
@@ -208,10 +210,11 @@ export const handlers: Partial<Record<ToolName, Handler>> = {
       typeof args["palette"] === "object" && args["palette"] !== null
         ? (args["palette"] as Record<string, string>)
         : {};
-    const e = ctx.store.create(str(args, "name"), args["size"] as Vec3, palette);
+    const type = isBuildType(args["type"]) ? args["type"] : "other";
+    const e = ctx.store.create(str(args, "name"), args["size"] as Vec3, palette, type);
     if (!e.ok) return errorOutput(e.error);
     const { id, size, palette: p } = e.value.draft;
-    return textOutput({ draft: id, size, palette: p });
+    return textOutput({ draft: id, size, type, palette: p }, checklist(type));
   },
   set_blocks: editOp("set_blocks"),
   apply_ops: applyOps,
@@ -228,7 +231,7 @@ export const handlers: Partial<Record<ToolName, Handler>> = {
       const r = slice(e.draft, str(args, "axis") as Axis, Number(args["index"]), ctx.reg);
       return r.ok ? { content: [{ type: "text", text: r.value }] } : errorOutput(r.error);
     }),
-  lint: (args, ctx) => withDraft(args, ctx, (e) => textOutput(lint(e.draft, ctx.reg))),
+  lint: (args, ctx) => withDraft(args, ctx, (e) => textOutput(lint(e.draft, ctx.reg, e.type))),
   diff: (args, ctx) =>
     withDraft(args, ctx, (e) => {
       const r = diff(e.draft, str(args, "checkpoint"), ctx.reg);

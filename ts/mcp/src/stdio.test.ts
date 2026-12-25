@@ -37,7 +37,7 @@ describe("stdio bundle", () => {
       expect((await client.listTools()).tools).toHaveLength(24);
       const made = (await client.callTool({
         name: "new_draft",
-        arguments: { name: "box", size: [3, 3, 3], palette: { wall: "minecraft:stone" } },
+        arguments: { name: "box", type: "other", size: [3, 3, 3], palette: { wall: "minecraft:stone" } },
       })) as unknown as Reply;
       const first = made.content[0];
       if (first?.type !== "text" || first.text === undefined) throw new Error("expected text");

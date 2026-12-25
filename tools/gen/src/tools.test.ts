@@ -158,12 +158,12 @@ describe("spec/tools.json schemas behave", () => {
     ["block_info", { id: good }, true],
     ["block_info", { id: "@wall" }, false],
     ["search_blocks", { query: "stairs", limit: 26 }, false],
-    ["new_draft", { name: "a", size: [64, 1, 1], palette: { wall: good } }, true],
-    ["new_draft", { name: "a", size: [257, 1, 1], palette: {} }, false],
-    ["new_draft", { name: "a", size: [1, 193, 1], palette: {} }, false],
-    ["new_draft", { name: "a", size: [256, 192, 256], palette: {} }, true],
-    ["new_draft", { name: "a", size: [1, 1, 1], palette: { wall: "@floor" } }, false],
-    ["new_draft", { name: "A", size: [1, 1, 1], palette: {} }, false],
+    ["new_draft", { name: "a", type: "other", size: [64, 1, 1], palette: { wall: good } }, true],
+    ["new_draft", { name: "a", type: "other", size: [257, 1, 1], palette: {} }, false],
+    ["new_draft", { name: "a", type: "other", size: [1, 193, 1], palette: {} }, false],
+    ["new_draft", { name: "a", type: "other", size: [256, 192, 256], palette: {} }, true],
+    ["new_draft", { name: "a", type: "other", size: [1, 1, 1], palette: { wall: "@floor" } }, false],
+    ["new_draft", { name: "A", type: "other", size: [1, 1, 1], palette: {} }, false],
     ["set_blocks", { draft: "d", entries: [{ x: 0, y: 0, z: 0, state: "@wall" }] }, true],
     ["set_blocks", { draft: "d", entries: [] }, false],
     ["fill", { draft: "d", from: [0, 0, 0], to: [1, 1, 1], block: "@Wall", mode: "solid" }, false],
@@ -308,7 +308,7 @@ describe("spec/fixtures", () => {
 
     it("validates against new_draft and apply_ops", () => {
       const nd = validatorOf("new_draft");
-      expect(nd({ name: "fixture", size, palette }), JSON.stringify(nd.errors)).toBe(true);
+      expect(nd({ type: "other", name: "fixture", size, palette }), JSON.stringify(nd.errors)).toBe(true);
       const ap = validatorOf("apply_ops");
       expect(ap({ draft: "fixture", ops }), JSON.stringify(ap.errors)).toBe(true);
     });
