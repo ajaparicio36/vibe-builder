@@ -109,7 +109,7 @@ describe("server", () => {
     expect(s.isError, text(s)).toBeUndefined();
     expect(json(s)).toMatchObject({ section: 1, origin: [20, 0, 0], region: { from: [20, 0, 0], to: [70, 5, 5] } });
     expect(text(s)).toContain("add 20,0,0 to get draft coordinates");
-    expect(readdirSync(join(work, ".vibe", "reviews")).filter((f) => f.includes("-s1-"))).toHaveLength(4);
+    expect(readdirSync(join(work, ".vibe", "reviews")).filter((f) => f.includes("-s1-"))).toHaveLength(7);
     const blocked = await call(client, "finalize", { draft: id, name: "big" });
     expect(text(blocked)).toContain("call submit_for_review after your last edit");
     const full = await call(client, "submit_for_review", { draft: id, brief: "a long wall" });
@@ -143,10 +143,11 @@ describe("server", () => {
 
     const review = await call(client, "submit_for_review", { draft: id, brief: "a wall with a door" });
     expect(review.isError).toBeUndefined();
-    expect(review.content.map((c) => c.type)).toEqual(["text", "text", "image", "image", "image", "image"]);
+    expect(review.content.map((c) => c.type)).toEqual(["text", "text", "image"]);
     expect(json(review)).toMatchObject({ round: 1, maxRounds: 6 });
     const pngs = readdirSync(join(work, ".vibe", "reviews"));
-    expect(pngs).toHaveLength(4);
+    expect(pngs).toHaveLength(7); // two isometrics, four walls, top; no storey: nothing is roofed
+    expect(text(review)).toMatch(/1\. minecraft:oak_door at \d+,\d+,\d+/);
     expect(pngs.every((f) => f.endsWith(".png"))).toBe(true);
 
     const fin = await call(client, "finalize", { draft: id, name: "wall-and-door" });

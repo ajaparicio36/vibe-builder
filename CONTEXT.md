@@ -49,7 +49,7 @@ A review of one box of a big draft (`submit_for_review` with a `region`), with c
 _Avoid_: Partial review, chunk
 
 **Render**:
-A PNG image of a draft. A review makes four: two isometric views, a front view and a top view.
+A PNG image of a draft. A review makes two isometric views, one of each wall, a top view and a cutaway of each storey.
 _Avoid_: Screenshot, preview
 
 **Lint**:

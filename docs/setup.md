@@ -39,7 +39,7 @@ What happens:
 
 1. Claude picks 3 to 6 blocks and gives each a role (wall, trim, roof, floor, accent, glass, light).
 2. Claude creates a draft and builds the shape with fills, shapes and roofs. It checks the result with stats, slices and lint.
-3. Claude submits the draft for review. The server renders four PNGs (two isometric views, a front view and a top view) and returns a lint summary.
+3. Claude submits the draft for review. The server renders PNGs of the build: two isometric views, all four walls, the top, and one cutaway per storey with its doors marked. It also returns a lint summary.
 4. A fresh critic subagent sees only your brief, the PNG paths and the lint summary. It does not see how the build was made. It answers `pass` or `fail` with a numbered fix list.
 5. On `fail`, Claude applies the fixes and submits again. A draft gets at most 6 review rounds.
 6. On `pass`, Claude finalizes. This writes the `.schem` file and a materials list. Finalize fails if the lint report has errors or if you edited after the last review.

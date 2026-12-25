@@ -34,11 +34,13 @@ function put(d: Draft, p: Vec3, text: string): void {
 function decode(r: RenderResult): Uint8Array {
   return PNG.sync.read(Buffer.from(r.png)).data;
 }
+/** The box a view is framed on: a cutaway drops the storeys it hides. */
+const framed = (d: Draft, cutY?: number): Vec3 => [d.size[0], cutY === undefined ? d.size[1] : cutY + 1, d.size[2]];
 const BARE = { grid: false, labels: false } as const;
 function image(d: Draft, view: View, extra: { cutY?: number; layerY?: number } = {}): { px: (p: readonly [number, number]) => Rgb; u: number } {
   const r = must(render(d, reg, { view, ...BARE, ...extra }), "render");
   const data = decode(r);
-  const proj = must(makeProjection(view, d.size, r.width), "projection");
+  const proj = must(makeProjection(view, framed(d, extra.cutY), 768), "projection");
   return {
     u: proj.u,
     px: ([x, y]): Rgb => {
@@ -49,7 +51,7 @@ function image(d: Draft, view: View, extra: { cutY?: number; layerY?: number } =
 }
 /** Pixel for a world point under `view`. */
 function at(d: Draft, view: View, x: number, y: number, z: number, extra: { cutY?: number; layerY?: number } = {}): Rgb {
-  const proj = must(makeProjection(view, d.size, 768), "projection");
+  const proj = must(makeProjection(view, framed(d, extra.cutY), 768), "projection");
   return image(d, view, extra).px(proj.project(x, y, z));
 }
 const stone = palette.get("minecraft:stone");
@@ -118,11 +120,34 @@ describe("render options", () => {
     expect(code(render(d, reg, { view: "cutaway", cutY: 4 }))).toBe("ok");
   });
 
-  it("returns a square PNG of the requested size, 768 by default", () => {
-    const r = must(render(d, reg, { view: "top" }), "render");
-    expect([r.width, r.height, r.view]).toEqual([768, 768, "top"]);
-    expect(PNG.sync.read(Buffer.from(r.png)).width).toBe(768);
-    expect(must(render(d, reg, { view: "top", size: 256 }), "render").width).toBe(256);
+  it("size is the longest edge (768 by default) and the other edge is cropped to the build", () => {
+    const long = draft([40, 5, 5]);
+    const r = must(render(long, reg, { view: "front" }), "render");
+    expect(r.width).toBeGreaterThan(700);
+    expect(r.width).toBeLessThanOrEqual(768);
+    expect(r.height).toBeLessThan(200);
+    const png = PNG.sync.read(Buffer.from(r.png));
+    expect([png.width, png.height]).toEqual([r.width, r.height]);
+    expect(must(render(long, reg, { view: "front", size: 256 }), "render").width).toBeLessThanOrEqual(256);
+  });
+
+  it("elevations draw blocks further back darker", () => {
+    const deep = draft([2, 1, 16]);
+    put(deep, [0, 0, 15], "minecraft:stone"); // south: nearest in the front view
+    put(deep, [1, 0, 0], "minecraft:stone");
+    const near = at(deep, "front", 0.5, 0.5, 16);
+    const far = at(deep, "front", 1.5, 0.5, 1);
+    expect(near).toEqual(shade(stone.side, 0.8));
+    expect(far[0]).toBeLessThan(near[0] * 0.8);
+  });
+
+  it("marks are drawn even when a block hides them", () => {
+    const bare = must(render(d, reg, { view: "top", ...BARE }), "bare").png;
+    const marked = decode(must(render(d, reg, { view: "top", ...BARE, marks: [{ pos: [0, 0, 0], label: "1" }] }), "marked"));
+    expect(Buffer.compare(Buffer.from(decode({ png: bare } as RenderResult)), Buffer.from(marked))).not.toBe(0);
+    let yellow = 0;
+    for (let i = 0; i < marked.length; i += 4) if (marked[i] === 255 && marked[i + 1] === 214 && marked[i + 2] === 0) yellow++;
+    expect(yellow).toBeGreaterThan(50);
   });
 
   it("grid and labels draw only in the margin or under the build", () => {
@@ -132,7 +157,7 @@ describe("render options", () => {
     // the one stone block is on top of the grid: its centre pixel is unchanged
     const proj = must(makeProjection("iso_se", d.size, 768), "projection");
     const [sx, sy] = proj.project(0.5, 1, 0.5);
-    const i = (sy * 768 + sx) * 4;
+    const i = (sy * proj.width + sx) * 4;
     expect(Array.from(full.slice(i, i + 3))).toEqual(Array.from(stone.top));
   });
 
@@ -196,6 +221,8 @@ describe("fixture goldens", () => {
     { view: "top" },
     { view: "front" },
     { view: "side" },
+    { view: "back" },
+    { view: "side_west" },
     { view: "cutaway", cutY: 2 },
     { view: "layer", layerY: 1 },
   ] as const;

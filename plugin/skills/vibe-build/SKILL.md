@@ -24,8 +24,8 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 2. **Plan.** Pick 3 to 6 blocks and give each a role. Look up each block (see the facts above).
 3. **Massing.** `new_draft` with the palette. Place the volume only: floor, walls, roof shape. Use `fill`, `shape` and `roof`, not single blocks. Send many ops in one `apply_ops` call. Each op is all-or-nothing, and a failed op does not stop the rest.
 4. **Check.** Between rounds use `stats`, `slice` and `lint`. Use `diff` to see what changed since a `checkpoint`. Call `render` only through a review round, because renders are costly. Call `checkpoint` before a risky edit and `revert` to undo it.
-5. **Review.** Fix every lint error first, because each submit spends a round. Call `submit_for_review` with the user's own words as `brief`. It returns the round number, the lint summary, four absolute PNG paths and a rubric. Ignore that rubric: do not grade the build yourself.
-6. **Critic.** Launch the `vibe-builder:critic` subagent. Give it only the brief, the four absolute PNG paths and the lint summary from the tool result. Do not pass the build conversation or your own opinion of the build. Its verdict decides pass or fail, not you. If the critic cannot be launched, stop and tell the user. Never grade the build yourself.
+5. **Review.** Fix every lint error first, because each submit spends a round. Call `submit_for_review` with the user's own words as `brief`. It returns the round number, the lint summary, the absolute PNG paths (two isometrics, four walls, the top and one cutaway per storey), a door list, a rubric and one image so you can see the build. Ignore the rubric: do not grade the build yourself.
+6. **Critic.** Launch the `vibe-builder:critic` subagent. Give it only the brief, all the absolute PNG paths, the door list and the lint summary from the tool result. Do not pass the build conversation or your own opinion of the build. Its verdict decides pass or fail, not you. If the critic cannot be launched, stop and tell the user. Never grade the build yourself.
 7. **Fix.** On `verdict: fail`, apply the numbered fix list in order. Fix Massing before anything else. Then add detail: entrances, windows, doors, trim, pillars, insets, lighting. Go back to step 4.
 8. **Finalize.** On `verdict: pass`, call `finalize` at once with a short lowercase name. Make no edit in between: any edit, `revert` included, needs a new review. It writes `schematics/<name>.schem` and a materials list. It fails if there is a lint error or if you edited after your last review.
 9. **Export.** Offer `export_to_minecraft` for the finalized name. If it returns a list of game instances, ask the user which one, then call it again with that `instance`.
@@ -38,7 +38,7 @@ When the build is more than 64 blocks on any side, work in sections of at most 6
 
 1. Plan the whole massing first and make one draft at the full size.
 2. Build the sections in order: the ground floor first, then the parts above and beside it.
-3. After each section, call `submit_for_review` with that section's `region` and launch the critic with the brief, the section's PNG paths and its lint summary. Tell the critic it is a section review.
+3. After each section, call `submit_for_review` with that section's `region` and launch the critic with the brief, the section's PNG paths, its door list and its lint summary. Tell the critic it is a section review.
 4. The section renders use coordinates local to the section. The reply gives the section's origin: add it to every coordinate in the critic's fixes before you edit.
 5. Section reviews do not use up the 6 review rounds and do not unlock `finalize`. A draft gets at most 30 of them.
 6. When every section passes, do full reviews (no `region`) to check the whole silhouette, then finalize.

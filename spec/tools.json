@@ -1205,7 +1205,7 @@
     {
       "name": "render",
       "group": "See",
-      "description": "Returns a PNG of the draft. Views: iso_ne, iso_nw, iso_se, iso_sw, top, front, side, cutaway (hides everything above cutY) and layer (one level, seen from above, set layerY). Renders are costly: prefer stats, slice and lint between review rounds.",
+      "description": "Returns a PNG of the draft, cropped to the build. Views: iso_ne, iso_nw, iso_se, iso_sw, top, the four walls straight on (front is south, back is north, side is east, side_west is west; what lies further back is darker), cutaway (hides everything above cutY) and layer (one level, seen from above, set layerY). Renders are costly: prefer stats, slice and lint between review rounds.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1224,7 +1224,9 @@
               "iso_sw",
               "top",
               "front",
+              "back",
               "side",
+              "side_west",
               "cutaway",
               "layer"
             ],
@@ -1238,7 +1240,7 @@
             "type": "integer",
             "minimum": 256,
             "maximum": 1536,
-            "description": "Image width and height in pixels, 256..1536. Default 768."
+            "description": "Longest edge of the image in pixels, 256..1536. Default 768."
           },
           "cutY": {
             "type": "integer",
@@ -1321,7 +1323,7 @@
     {
       "name": "submit_for_review",
       "group": "Finish",
-      "description": "Runs lint, renders the review views and returns them with the critic rubric for the critic subagent. Finalize needs a full review (no region) after your last edit. With region it is a section review: only that box is rendered and only its lint issues are listed; it does not count as the review finalize needs or against the 6-round cap, and a draft gets at most 30 section reviews.",
+      "description": "Runs lint and renders two isometrics, all four walls, the top and a cutaway of each storey to PNG files for the critic subagent. Returns the file paths, a numbered door list, the critic rubric and one of the images. Finalize needs a full review (no region) after your last edit. With region it is a section review: only that box is rendered and only its lint issues are listed; it does not count as the review finalize needs or against the 6-round cap, and a draft gets at most 30 section reviews.",
       "inputSchema": {
         "type": "object",
         "properties": {

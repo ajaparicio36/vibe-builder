@@ -18,7 +18,9 @@ const SIGNS: Readonly<Record<View, readonly [dxx: number, dyx: number, dxz: numb
   iso_ne: [-1, 1, -1, -1],
   top: [1, 0, 0, 1],
   front: [1, 0, 0, 0],
+  back: [-1, 0, 0, 0],
   side: [0, 0, -1, 0],
+  side_west: [0, 0, 1, 0],
   cutaway: [1, 1, -1, 1],
   layer: [1, 0, 0, 1],
 };
@@ -49,7 +51,9 @@ describe("depth ordering (larger = nearer)", () => {
     iso_ne: [[1, 1, 2], [2, 1, 1]],
     top: [[1, 1, 1], [1, 2, 1]],
     front: [[1, 1, 1], [1, 1, 2]],
+    back: [[1, 1, 2], [1, 1, 1]],
     side: [[1, 1, 1], [2, 1, 1]],
+    side_west: [[2, 1, 1], [1, 1, 1]],
     cutaway: [[1, 1, 1], [1, 1, 2]],
     layer: [[1, 1, 1], [1, 2, 1]],
   };
@@ -69,6 +73,8 @@ describe("visible faces", () => {
     expect(proj("top").visibleFaces).toEqual(["up"]);
     expect(proj("front").visibleFaces).toEqual(["south"]);
     expect(proj("side").visibleFaces).toEqual(["east"]);
+    expect(proj("back").visibleFaces).toEqual(["north"]);
+    expect(proj("side_west").visibleFaces).toEqual(["west"]);
     expect(proj("cutaway").visibleFaces).toEqual(proj("iso_se").visibleFaces);
     expect(proj("layer").visibleFaces).toEqual(["up"]);
   });
@@ -93,8 +99,8 @@ describe("scale", () => {
   });
 });
 
-describe("centring", () => {
-  it.each(ALL)("%s: bbox corners lie inside the image with margin", (view) => {
+describe("framing", () => {
+  it.each(ALL)("%s: the image is cropped to the build with an even margin", (view) => {
     const size: Vec3 = [9, 8, 9];
     const p = proj(view, size, 768);
     const xs: number[] = [];
@@ -109,9 +115,8 @@ describe("centring", () => {
       }
     }
     const margin = Math.floor((768 - 675) / 2); // 46
-    expect(Math.min(...xs)).toBeGreaterThanOrEqual(margin);
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(margin);
-    expect(768 - Math.max(...xs)).toBeGreaterThanOrEqual(margin);
-    expect(768 - Math.max(...ys)).toBeGreaterThanOrEqual(margin);
+    expect([Math.min(...xs), Math.min(...ys)]).toEqual([margin, margin]);
+    expect([p.width - Math.max(...xs), p.height - Math.max(...ys)]).toEqual([margin, margin]);
+    expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(768);
   });
 });

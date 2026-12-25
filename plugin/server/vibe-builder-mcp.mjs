@@ -32726,7 +32726,7 @@ function autoShape(d, reg, rules = loadConnectRules()) {
   const postOverride = matcher(["#minecraft:wall_post_override"], reg);
   const compiled2 = rules.rules.map((r) => ({ rule: r, test: matcher(r.match, reg) }));
   const kindCache = /* @__PURE__ */ new Map();
-  const kindOf = (id) => {
+  const kindOf2 = (id) => {
     if (!kindCache.has(id)) kindCache.set(id, compiled2.find((c) => c.test(id))?.rule.kind);
     return kindCache.get(id);
   };
@@ -32735,10 +32735,10 @@ function autoShape(d, reg, rules = loadConnectRules()) {
   const wireLinks = matcher(ruleOf("redstone")?.connectsTo ?? [], reg);
   const typeOf = (s) => reg.def(s.id)?.type ?? "";
   const isAir = (s) => typeOf(s) === "minecraft:air";
-  const isStair = (s) => kindOf(s.id) === "stairs";
-  const isWire = (s) => kindOf(s.id) === "redstone";
+  const isStair = (s) => kindOf2(s.id) === "stairs";
+  const isWire = (s) => kindOf2(s.id) === "redstone";
   const isArmBlock = (s) => {
-    const k = kindOf(s.id);
+    const k = kindOf2(s.id);
     return k === "fence" || k === "pane" || k === "wall";
   };
   const hasArm = (s, dir) => isArmBlock(s) && (s.props[dir] === "true" || s.props[dir] === "low" || s.props[dir] === "tall");
@@ -32762,12 +32762,12 @@ function autoShape(d, reg, rules = loadConnectRules()) {
   };
   const gateConnects = (n, dir) => isGate(n.id) && axisOf(n.props["facing"]) !== void 0 && axisOf(n.props["facing"]) !== axisOf(dir);
   const sturdyJoin = (n, dir) => !solidEx(n.id) && sturdy(n, oppositeFacing(dir));
-  const sameFence = (a, b) => kindOf(b.id) === "fence" && families.every((f) => f(a.id) === f(b.id));
+  const sameFence = (a, b) => kindOf2(b.id) === "fence" && families.every((f) => f(a.id) === f(b.id));
   const fenceConnects = (s, n, dir) => sturdyJoin(n, dir) || sameFence(s, n) || gateConnects(n, dir);
-  const paneConnects = (n, dir) => sturdyJoin(n, dir) || kindOf(n.id) === "pane" || kindOf(n.id) === "wall";
-  const wallConnects = (n, dir) => kindOf(n.id) === "wall" || sturdyJoin(n, dir) || kindOf(n.id) === "pane" || gateConnects(n, dir);
-  const coversArm = (above, dir) => sturdy(above, "down") || kindOf(above.id) === "leaves" || hasArm(above, dir);
-  const coversPost = (above) => sturdy(above, "down") || kindOf(above.id) === "leaves" || kindOf(above.id) === "wall" || kindOf(above.id) === "fence" || kindOf(above.id) === "pane";
+  const paneConnects = (n, dir) => sturdyJoin(n, dir) || kindOf2(n.id) === "pane" || kindOf2(n.id) === "wall";
+  const wallConnects = (n, dir) => kindOf2(n.id) === "wall" || sturdyJoin(n, dir) || kindOf2(n.id) === "pane" || gateConnects(n, dir);
+  const coversArm = (above, dir) => sturdy(above, "down") || kindOf2(above.id) === "leaves" || hasArm(above, dir);
+  const coversPost = (above) => sturdy(above, "down") || kindOf2(above.id) === "leaves" || kindOf2(above.id) === "wall" || kindOf2(above.id) === "fence" || kindOf2(above.id) === "pane";
   const wallProps = (x, y, z) => {
     const above = getBlock(d, [x, y + 1, z]);
     const out = {};
@@ -32778,7 +32778,7 @@ function autoShape(d, reg, rules = loadConnectRules()) {
     const none = (dir) => out[dir] === "none";
     const tall = (dir) => out[dir] === "tall";
     let up;
-    if (kindOf(above.id) === "wall" && above.props["up"] === "true") up = true;
+    if (kindOf2(above.id) === "wall" && above.props["up"] === "true") up = true;
     else if (none("north") && none("south") && none("east") && none("west") || none("north") !== none("south") || none("east") !== none("west")) {
       up = true;
     } else if (tall("north") && tall("south") || tall("east") && tall("west")) {
@@ -32856,7 +32856,7 @@ function autoShape(d, reg, rules = loadConnectRules()) {
       for (let x = 0; x < W; x++) {
         const s = getBlock(d, [x, y, z]);
         if (isAir(s)) continue;
-        const kind = kindOf(s.id);
+        const kind = kindOf2(s.id);
         if (kind === void 0) continue;
         const bool = (f) => Object.fromEntries(FACINGS.map((dir) => [dir, String(f(dir))]));
         switch (kind) {
@@ -33412,6 +33412,7 @@ function loadPalette(version2 = "26.4") {
 }
 
 // ../core/src/render/project.ts
+var isElevation = (v) => v === "front" || v === "back" || v === "side" || v === "side_west";
 var DEFS = {
   iso_se: { sx: [1, 0, -1], sy: [0.5, -1, 0.5], depth: [1, 1, 1], faces: ["up", "south", "east"] },
   iso_sw: { sx: [1, 0, 1], sy: [-0.5, -1, 0.5], depth: [-1, 1, 1], faces: ["up", "south", "west"] },
@@ -33419,7 +33420,9 @@ var DEFS = {
   iso_ne: { sx: [-1, 0, -1], sy: [0.5, -1, -0.5], depth: [1, 1, -1], faces: ["up", "north", "east"] },
   top: { sx: [1, 0, 0], sy: [0, 0, 1], depth: [0, 1, 0], faces: ["up"] },
   front: { sx: [1, 0, 0], sy: [0, -1, 0], depth: [0, 0, 1], faces: ["south"] },
-  side: { sx: [0, 0, -1], sy: [0, -1, 0], depth: [1, 0, 0], faces: ["east"] }
+  back: { sx: [-1, 0, 0], sy: [0, -1, 0], depth: [0, 0, -1], faces: ["north"] },
+  side: { sx: [0, 0, -1], sy: [0, -1, 0], depth: [1, 0, 0], faces: ["east"] },
+  side_west: { sx: [0, 0, 1], sy: [0, -1, 0], depth: [-1, 0, 0], faces: ["west"] }
 };
 var MARGIN_PCT = 88;
 function defFor(view2) {
@@ -33463,11 +33466,14 @@ function makeProjection(view2, size, imageSize) {
       `Draft ${w}x${h}x${l} does not fit a ${imageSize}px ${view2} render at >= ${minU}px per block. Use size >= ${fit}, a smaller draft region, or an orthographic view.`
     );
   }
-  const offX = Math.floor((imageSize - spanX * u) / 2) - minX * u;
-  const offY = Math.floor((imageSize - spanY * u) / 2) - minY * u;
+  const margin = Math.floor((imageSize - usableOf(imageSize)) / 2);
+  const offX = margin - minX * u;
+  const offY = margin - minY * u;
   const projection = {
     view: view2,
     u,
+    width: spanX * u + 2 * margin,
+    height: spanY * u + 2 * margin,
     project: (x, y, z) => [
       Math.round(u * dot(def.sx, x, y, z)) + offX,
       Math.round(u * dot(def.sy, x, y, z)) + offY
@@ -33689,6 +33695,12 @@ function resolveShape(s, reg, shapes) {
   const full = boxes.length === 1 && first?.join() === "0,0,0,16,16,16";
   return full ? CUBE : { kind: "boxes", boxes };
 }
+function shapeBoxes(stateKey, reg, shapes) {
+  const s = parseState(stateKey, reg);
+  if (!s.ok) return "cube";
+  const r = resolveShape(s.value, reg, shapes);
+  return r.kind === "boxes" ? [...r.boxes] : r.kind;
+}
 var SKIP = {
   skip: true,
   id: "",
@@ -33786,9 +33798,12 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
     grid[at2] = idx;
   });
   const at = (x, y, z) => x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= L ? void 0 : infos[grid[x + z * W + y * W * L] ?? 0];
-  const flat = proj.view === "front" || proj.view === "side";
+  const flat = isElevation(proj.view);
+  const front = Math.max(proj.depth(0, 0, 0), proj.depth(W - 1, 0, L - 1));
+  const reach = Math.max(16, proj.view === "front" || proj.view === "back" ? L : W);
+  const dim = (c, x, z) => flat ? scale(c, 1 - 0.35 * (front - proj.depth(x, 0, z)) / reach) : c;
   const topDown = proj.view === "top" || proj.view === "layer";
-  const edge = proj.u >= 4;
+  const edge = proj.u >= 6;
   const out = [];
   const pt = (c) => proj.project(c[0], c[1], c[2]);
   const dir = (a) => Math.sign(proj.depth(a[0], a[1], a[2]) - proj.depth(0, 0, 0)) || 1;
@@ -33814,14 +33829,14 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
             out.push({
               kind: "poly",
               points: cornersOf(face, x, y, z, x + 1, y + 1, z + 1).map(pt),
-              color: faceColor(info, face, flat),
+              color: dim(faceColor(info, face, flat), x, z),
               alpha: info.alpha,
               edge
             });
           }
         } else if (shape2.kind === "cross") {
           const [a0, b0, c0, a1, b1, c1] = shape2.box.map((v, i) => [x, y, z][i % 3] + v / 16);
-          const color = info.side;
+          const color = dim(info.side, x, z);
           if (topDown) {
             out.push({ kind: "line", from: proj.project(a0, b1, c0), to: proj.project(a1, b1, c1), color, alpha: info.alpha });
             out.push({ kind: "line", from: proj.project(a1, b1, c0), to: proj.project(a0, b1, c1), color, alpha: info.alpha });
@@ -33839,7 +33854,7 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
               out.push({
                 kind: "poly",
                 points: cornersOf(face, x + b[0] / 16, y + b[1] / 16, z + b[2] / 16, x + b[3] / 16, y + b[4] / 16, z + b[5] / 16).map(pt),
-                color: faceColor(info, face, flat),
+                color: dim(faceColor(info, face, flat), x, z),
                 alpha: info.alpha,
                 edge
               });
@@ -33853,7 +33868,7 @@ function buildScene(d, reg, proj, opts, palette, shapes = loadShapes()) {
 }
 
 // ../core/src/render/index.ts
-var VIEWS = ["iso_ne", "iso_nw", "iso_se", "iso_sw", "top", "front", "side", "cutaway", "layer"];
+var VIEWS = ["iso_ne", "iso_nw", "iso_se", "iso_sw", "top", "front", "back", "side", "side_west", "cutaway", "layer"];
 var DEFAULT_SIZE = 768;
 var MIN_SIZE = 256;
 var MAX_SIZE2 = 1536;
@@ -33862,6 +33877,7 @@ var GRID_COLOR = [255, 255, 255];
 var GRID_ALPHA = 0.12;
 var LABEL_COLOR = [170, 170, 170];
 var EDGE_SHADE = 0.55;
+var MARK_COLOR = [255, 214, 0];
 function checkY(name, v, height, view2) {
   if (v === void 0) return fail("bad_params", `view "${view2}" needs ${name} (a y level, 0..${height - 1}).`);
   if (!Number.isInteger(v)) return fail("bad_params", `${name} must be an integer, got ${v}.`);
@@ -33874,8 +33890,8 @@ function drawGrid(r, proj, [W, , L]) {
     const [x1, y1] = proj.project(...b);
     drawLine(r, x0, y0, x1, y1, GRID_COLOR, GRID_ALPHA);
   };
-  if (proj.view === "front") return line2([0, 0, 0], [W, 0, 0]);
-  if (proj.view === "side") return line2([W, 0, 0], [W, 0, L]);
+  if (proj.view === "front" || proj.view === "back") return line2([0, 0, 0], [W, 0, 0]);
+  if (proj.view === "side" || proj.view === "side_west") return line2([W, 0, 0], [W, 0, L]);
   for (let z = 0; z <= L; z++) line2([0, 0, z], [W, 0, z]);
   for (let x = 0; x <= W; x++) line2([x, 0, 0], [x, 0, L]);
 }
@@ -33931,10 +33947,32 @@ function drawLabels(r, proj, [W, H, L], size) {
       ticks("z", L, (k) => [W, 0, k], down);
       ticks("y", H, (k) => [W, k, 0], [0, 0, -1]);
       break;
+    case "back":
+      ticks("x", W, (k) => [k, 0, 0], down);
+      ticks("y", H, (k) => [W, k, 0], [1, 0, 0]);
+      break;
+    case "side_west":
+      ticks("z", L, (k) => [0, 0, k], down);
+      ticks("y", H, (k) => [0, k, 0], [0, 0, -1]);
+      break;
     default:
       ticks("x", W, (k) => [k, 0, zNear], zOut);
       ticks("z", L, (k) => [xNear, 0, k], xOut);
   }
+}
+function drawMark(r, proj, { pos: [x, y, z], label }, size) {
+  const c = [0, 1].flatMap((dy) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dz]) => proj.project(x + dx, y + dy * 2, z + dz)));
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    for (const [a, b] of [[c[i], c[j]], [c[i + 4], c[j + 4]], [c[i], c[i + 4]]]) {
+      if (!a || !b) continue;
+      drawLine(r, a[0], a[1], b[0], b[1], MARK_COLOR, 1);
+      drawLine(r, a[0] + 1, a[1], b[0] + 1, b[1], MARK_COLOR, 1);
+    }
+  }
+  const scale2 = size >= 512 ? 2 : 1;
+  const [tx, ty] = proj.project(x + 0.5, y + 2, z + 0.5);
+  drawText(r, tx - Math.round(label.length * (GLYPH_W + 1) * scale2 / 2), ty - (GLYPH_H + 6) * scale2, label, MARK_COLOR, scale2);
 }
 function render(d, reg, opts) {
   const { view: view2 } = opts;
@@ -33953,11 +33991,13 @@ function render(d, reg, opts) {
     if (!y.ok) return y;
     cut.layerY = y.value;
   }
-  const p = makeProjection(view2, d.size, size);
+  const shown = [d.size[0], (cut.cutY ?? d.size[1] - 1) + 1, d.size[2]];
+  const p = makeProjection(view2, shown, size);
   if (!p.ok) return p;
   const proj = p.value;
-  const r = createRaster(size, size, BACKGROUND);
-  if (opts.grid ?? true) drawGrid(r, proj, d.size);
+  const { width, height } = proj;
+  const r = createRaster(width, height, BACKGROUND);
+  if (opts.grid ?? true) drawGrid(r, proj, shown);
   for (const prim of buildScene(d, reg, proj, cut, loadPalette())) {
     if (prim.kind === "line") {
       drawLine(r, prim.from[0], prim.from[1], prim.to[0], prim.to[1], prim.color, prim.alpha);
@@ -33971,8 +34011,74 @@ function render(d, reg, opts) {
       drawLine(r, a[0], a[1], b[0], b[1], outline, prim.alpha);
     });
   }
-  if (opts.labels ?? true) drawLabels(r, proj, d.size, size);
-  return ok({ png: encodePng(r.data, size, size), width: size, height: size, view: view2 });
+  for (const m of opts.marks ?? []) drawMark(r, proj, m, size);
+  if (opts.labels ?? true) drawLabels(r, proj, shown, size);
+  return ok({ png: encodePng(r.data, width, height), width, height, view: view2 });
+}
+
+// ../core/src/walk.ts
+var OPEN = 0;
+var SOLID = 1;
+var CLIMB = 2;
+var TALL = 3;
+var CLIMB_RE = /:(ladder|vine|scaffolding|water|twisting_vines(_plant)?|weeping_vines(_plant)?|cave_vines(_plant)?)$/;
+var OPEN_RE = /(_door|trapdoor|_fence_gate|torch|lantern|_chain|:chain|_sign|_button|:lever|_banner|candle|flower_pot|:potted_\w+|tripwire(_hook)?|cobweb|lightning_rod|end_rod|:light|:structure_void)$/;
+var TALL_RE = /(_fence|_wall)$/;
+function kindOf(key, reg) {
+  const id = keyId(key);
+  if (isAirKey(key, reg)) return OPEN;
+  if (CLIMB_RE.test(id)) return CLIMB;
+  if (OPEN_RE.test(id)) return OPEN;
+  if (TALL_RE.test(id)) return TALL;
+  const boxes = shapeBoxes(key, reg, loadShapes());
+  if (boxes === "cross") return OPEN;
+  return boxes !== "cube" && boxes.every((b) => b[4] <= 3) ? OPEN : SOLID;
+}
+function walkMap(d, reg) {
+  const [W, H, L] = d.size;
+  const kinds = new Uint8Array(W * H * L);
+  const roof2 = new Int16Array(W * L).fill(-1);
+  const byKey = /* @__PURE__ */ new Map();
+  const doors = [];
+  let i = 0;
+  forEachCell(d, (x, y, z, key) => {
+    let info = byKey.get(key);
+    if (!info) {
+      const kind2 = kindOf(key, reg);
+      const id = keyId(key);
+      const s = id.endsWith("_door") ? parseState(key, reg) : void 0;
+      const lower = s?.ok === true && s.value.props["half"] === "lower" ? { facing: s.value.props["facing"] ?? "north", id } : void 0;
+      info = { kind: kind2, roof: kind2 === SOLID && !id.endsWith("_leaves"), door: lower };
+      byKey.set(key, info);
+    }
+    kinds[i++] = info.kind;
+    if (info.roof) roof2[x + z * W] = y;
+    if (info.door) doors.push({ pos: [x, y, z], ...info.door });
+  });
+  const kind = (x, y, z) => y < 0 ? SOLID : x < 0 || z < 0 || x >= W || z >= L || y >= H ? OPEN : kinds[x + z * W + y * W * L] ?? OPEN;
+  const free = (k) => k === OPEN || k === CLIMB;
+  return {
+    size: d.size,
+    doors,
+    stand: (x, y, z) => free(kind(x, y, z)) && free(kind(x, y + 1, z)) && (kind(x, y - 1, z) === SOLID || kind(x, y, z) === CLIMB),
+    covered: (x, y, z) => x >= 0 && z >= 0 && x < W && z < L && (roof2[x + z * W] ?? -1) > y
+  };
+}
+var MAX_STOREYS = 4;
+function storeys(m, from = [0, 0, 0], to = [m.size[0] - 1, m.size[1] - 1, m.size[2] - 1]) {
+  const levels = [];
+  for (let y = from[1]; y <= to[1]; y++) {
+    let n = 0;
+    for (let z = from[2]; z <= to[2]; z++) for (let x = from[0]; x <= to[0]; x++) if (m.covered(x, y, z) && m.stand(x, y, z)) n++;
+    if (n > 0) levels.push({ y, n });
+  }
+  levels.sort((a, b) => b.n - a.n || a.y - b.y);
+  const enough = Math.max(6, (levels[0]?.n ?? 0) * 0.2);
+  const out = [];
+  for (const { y, n } of levels) {
+    if (n >= enough && out.length < MAX_STOREYS && out.every((o) => Math.abs(o - y) >= 3)) out.push(y);
+  }
+  return out.sort((a, b) => a - b);
 }
 
 // ../core/src/schem/schem.ts
@@ -35030,11 +35136,12 @@ var handlers = {
 // src/finish.ts
 var MAX_ROUNDS = 6;
 var MAX_SECTION_REVIEWS = 30;
-var REVIEW_VIEWS = ["iso_se", "iso_nw", "front", "top"];
-var REVIEW_SIZE = 768;
-function reviewSize(size) {
-  const longest = Math.max(...size);
-  return longest <= 64 ? REVIEW_SIZE : longest <= 128 ? 1024 : 1536;
+var OUTSIDE_VIEWS = ["iso_se", "iso_nw", "front", "back", "side", "side_west"];
+var MAX_DOORS = 24;
+function reviewSize([w, h, l], view2) {
+  const iso = view2.startsWith("iso") || view2 === "cutaway";
+  const pixels = iso ? 8 * Math.max(w + l, h + (w + l) / 2) : 10 * Math.max(w, h, l);
+  return Math.min(1536, Math.max(768, Math.ceil(pixels / 0.88) + 2));
 }
 var MAX_LOAD_BYTES = 32 * 1024 * 1024;
 var MAX_LISTED = 200;
@@ -35079,11 +35186,22 @@ function submitForReview(args, ctx) {
     const issues = region ? report.issues.filter((i) => inside(i.pos)) : report.issues;
     const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
     const tag = region ? `s${round}` : `r${round}`;
+    const to = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
+    const local = ([x, y, z]) => [x - origin[0], y - origin[1], z - origin[2]];
+    const map = walkMap(entry.draft, ctx.reg);
+    const doors = map.doors.filter((d) => inside(d.pos)).map((d, i) => ({ ...d, pos: local(d.pos), label: String(i + 1) }));
+    const shots = OUTSIDE_VIEWS.map((view2) => ({ name: view2, opts: { view: view2 } }));
+    shots.push({ name: "top", opts: { view: "top", marks: doors.slice(0, MAX_DOORS) } });
+    for (const floor of storeys(map, origin, to)) {
+      const y = floor - origin[1];
+      const marks = doors.slice(0, MAX_DOORS).filter((d) => Math.abs(d.pos[1] - y) <= 1);
+      shots.push({ name: `floor-y${floor}`, opts: { view: "cutaway", cutY: Math.min(y + 1, target.size[1] - 1), marks } });
+    }
     const files = [];
-    for (const view2 of REVIEW_VIEWS) {
-      const r = render(target, ctx.reg, { view: view2, size: reviewSize(target.size) });
+    for (const { name, opts } of shots) {
+      const r = render(target, ctx.reg, { ...opts, size: reviewSize(target.size, opts.view) });
       if (!r.ok) return errorOutput(r.error);
-      files.push({ path: path2.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${view2}.png`), png: r.value.png });
+      files.push({ path: path2.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${name}.png`), png: r.value.png });
     }
     for (const f of files) {
       const w = atomicWrite(f.path, f.png);
@@ -35102,14 +35220,13 @@ function submitForReview(args, ctx) {
       entry.reviewSeq = entry.editSeq;
     }
     const warning = ctx.store.save(entry);
-    const images = files.map((f) => ({
+    const images = files.slice(0, 1).map((f) => ({
       type: "image",
       data: Buffer.from(f.png).toString("base64"),
       mimeType: "image/png"
     }));
     const errors = issues.filter((i) => i.severity === "error").length;
     const lintOut = { errors, warnings: issues.length - errors, issues: issues.slice(0, 50) };
-    const to = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
     const head = textOutput(
       region ? { section: round, maxSections: MAX_SECTION_REVIEWS, origin, region: { from: origin, to }, lint: lintOut } : { round, maxRounds: MAX_ROUNDS, lint: lintOut }
     );
@@ -35117,6 +35234,9 @@ function submitForReview(args, ctx) {
       `Review images:
 ${files.map((f) => f.path).join("\n")}`,
       region ? `Section review of ${origin.join(",")}..${to.join(",")}. Coordinates in these renders are local to the section: add ${origin.join(",")} to get draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.` : void 0,
+      doors.length > 0 ? `Doors, numbered as on the top and floor renders:
+${doors.slice(0, MAX_DOORS).map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`).join("\n")}${doors.length > MAX_DOORS ? `
+and ${doors.length - MAX_DOORS} more` : ""}` : "Doors: none",
       `Brief:
 ${str2(args, "brief")}`,
       `Critic prompt:
