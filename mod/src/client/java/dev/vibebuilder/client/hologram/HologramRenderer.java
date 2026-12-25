@@ -98,7 +98,13 @@ public final class HologramRenderer {
 
 	private static void tick(Minecraft mc) {
 		DiffIndex index = HologramState.index();
-		if (HologramState.mode() != HologramState.Mode.LOCKED || index == null || mc.level == null) {
+		if (HologramState.mode() != HologramState.Mode.LOCKED || index == null) {
+			// the key holds the index, and so the whole schematic: let go, or a cleared build stays in memory
+			cachedKey = null;
+			cachedCells = List.of();
+			return;
+		}
+		if (mc.level == null) {
 			return;
 		}
 		if (!index.built()) {

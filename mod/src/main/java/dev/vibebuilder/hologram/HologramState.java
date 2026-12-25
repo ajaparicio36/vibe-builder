@@ -22,6 +22,7 @@ public final class HologramState {
 
 	private HologramState() {}
 
+	/** Non-null only while LOCKED. */
 	public static @Nullable DiffIndex index() {
 		return index;
 	}
@@ -67,7 +68,7 @@ public final class HologramState {
 		rebuildIndex();
 	}
 
-	/** LOCKED starts a build; any other mode drops the build state (only the box is drawn, no diff). */
+	/** LOCKED starts a build; any other mode drops the index (only the box is drawn, no diff). */
 	public static void setMode(Mode m) {
 		mode = m;
 		rebuildIndex();
@@ -96,14 +97,12 @@ public final class HologramState {
 	private static void rebuildIndex() {
 		Schematic s = schematic;
 		Placement p = placement;
-		if (s == null || p == null) {
+		if (s == null || p == null || mode != Mode.LOCKED) {
 			index = null;
 			return;
 		}
 		DiffIndex d = new DiffIndex(s, p);
-		if (mode == Mode.LOCKED) {
-			d.startBuild();
-		}
+		d.startBuild();
 		index = d;
 	}
 }
