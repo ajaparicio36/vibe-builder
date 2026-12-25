@@ -100,30 +100,103 @@ const tweak = (c: Client, id: string): Promise<Reply> =>
   call(c, "set_blocks", { draft: id, entries: [{ x: 0, y: 0, z: 0, state: "@wall" }] });
 
 describe("server", () => {
-  it("section reviews render only the region, keep the round count and do not unlock finalize", async () => {
+  it("region reviews show only that box, in draft coordinates, and do not count as the full review", async () => {
     const { client, work } = await start();
-    const d = await call(client, "new_draft", { name: "big", type: "other", size: [80, 6, 6], palette: { wall: "stone" } });
+    const d = await call(client, "new_draft", { name: "wide", type: "other", size: [60, 6, 6], palette: { wall: "stone" } });
     const id = json(d)["draft"] as string;
-    await call(client, "apply_ops", { draft: id, ops: [{ op: "fill", from: [0, 0, 0], to: [79, 0, 5], block: "@wall" }] });
-    const s = await call(client, "submit_for_review", { draft: id, brief: "a long wall", region: { from: [70, 0, 0], to: [20, 5, 5] } });
+    await call(client, "apply_ops", { draft: id, ops: [{ op: "fill", from: [0, 0, 0], to: [59, 0, 5], block: "@wall" }] });
+    const s = await call(client, "submit_for_review", { draft: id, brief: "a long wall", region: { from: [50, 0, 0], to: [20, 5, 5] } });
     expect(s.isError, text(s)).toBeUndefined();
-    expect(json(s)).toMatchObject({ section: 1, origin: [20, 0, 0], region: { from: [20, 0, 0], to: [70, 5, 5] } });
-    expect(text(s)).toContain("add 20,0,0 to get draft coordinates");
+    expect(json(s)).toMatchObject({ section: 1, region: { from: [20, 0, 0], to: [50, 5, 5] } });
     expect(readdirSync(join(work, ".vibe", "reviews")).filter((f) => f.includes("-s1-"))).toHaveLength(7);
-    const blocked = await call(client, "finalize", { draft: id, name: "big" });
-    expect(text(blocked)).toContain("call submit_for_review after your last edit");
-    const full = await call(client, "submit_for_review", { draft: id, brief: "a long wall" });
-    expect(json(full)).toMatchObject({ round: 1 });
-    const done = await call(client, "finalize", { draft: id, name: "big" });
-    expect(done.isError).toBeUndefined();
-    const r = await call(client, "render", { draft: id, view: "top", region: { from: [0, 0, 0], to: [9, 5, 5] } });
-    expect(JSON.parse(r.content[1]?.text ?? "{}")).toMatchObject({ origin: [0, 0, 0] });
+    expect(text(await call(client, "finalize", { draft: id, name: "wide" }))).toContain("call submit_for_review after your last edit");
+    expect(json(await call(client, "submit_for_review", { draft: id, brief: "a long wall" }))).toMatchObject({ round: 1 });
+    expect((await call(client, "finalize", { draft: id, name: "wide" })).isError).toBeUndefined();
   }, 60_000);
 
-  it("lists the 24 tools", async () => {
+  it("a four-part hall: every part must pass, joins are checked, then the whole", async () => {
+    const e = mkEnv();
+    let client = await connect(e);
+    const brief = "a big hall";
+    const d = await call(client, "new_draft", { name: "hall", type: "hall", size: [128, 12, 128], palette: { wall: "stone_bricks", light: "sea_lantern" } });
+    expect(text(d)).toContain("Checklist for a hall");
+    const id = json(d)["draft"] as string;
+    const review = (args: Record<string, unknown> = {}): Promise<Reply> => call(client, "submit_for_review", { draft: id, brief, ...args });
+    const verdict = (part: string, v: "pass" | "fail"): Promise<Reply> => call(client, "record_verdict", { draft: id, part, verdict: v });
+    const ops = async (list: Record<string, unknown>[]): Promise<void> => {
+      const r = await call(client, "apply_ops", { draft: id, ops: list });
+      expect(text(r)).not.toContain('"ok":false');
+    };
+
+    expect(text(await review())).toContain("call plan_parts");
+    const plan = json(await call(client, "plan_parts", { draft: id }))["parts"] as { name: string; from: number[]; to: number[] }[];
+    expect(plan.map((p) => [p.name, p.from, p.to])).toEqual([
+      ["p1", [0, 0, 0], [63, 11, 63]],
+      ["p2", [64, 0, 0], [127, 11, 63]],
+      ["p3", [0, 0, 64], [63, 11, 127]],
+      ["p4", [64, 0, 64], [127, 11, 127]],
+    ]);
+    expect(text(await review({ part: "p1" }))).toContain('part "p1" is empty');
+
+    // p1 and p2 first: floor, outer walls and roof over the north half, p2's north wall 1 block off
+    const light = [16, 32, 48].flatMap((x) => [16, 32, 48].map((z) => ({ x, y: 10, z, state: "@light" })));
+    await ops([
+      { op: "fill", from: [0, 0, 0], to: [127, 0, 63], block: "@wall", mode: "solid" },
+      { op: "fill", from: [0, 11, 0], to: [127, 11, 63], block: "@wall", mode: "solid" },
+      { op: "fill", from: [0, 1, 0], to: [0, 10, 63], block: "@wall", mode: "solid" },
+      { op: "fill", from: [127, 1, 0], to: [127, 10, 63], block: "@wall", mode: "solid" },
+      { op: "fill", from: [0, 1, 0], to: [63, 10, 0], block: "@wall", mode: "solid" },
+      { op: "fill", from: [64, 1, 1], to: [127, 10, 1], block: "@wall", mode: "solid" },
+      { op: "set_blocks", entries: light },
+    ]);
+    const p1 = await review({ part: "p1" });
+    expect(json(p1)).toMatchObject({ part: "p1", review: 1, maxReviews: 4, region: { from: [0, 0, 0], to: [63, 11, 63] } });
+    expect(text(p1)).not.toContain("Joins between parts"); // no neighbour reviewed yet
+    expect(text(await review())).toContain("p1: reviewed, but the critic's verdict is not recorded");
+    expect(text(await verdict("p1", "fail"))).toContain("p1: failed its last review");
+    expect(text(await verdict("p1", "pass"))).toContain("no review waiting");
+    await review({ part: "p1" });
+    await verdict("p1", "pass");
+
+    const p2 = await review({ part: "p2" });
+    expect(text(p2)).toMatch(/offset: p1-p2 at 63,1,0\.\.64,10,0: 10 cells of p1 continue in p2 but shifted by 1 on z/);
+    await verdict("p2", "pass");
+    expect(text(await review())).toContain("Planned parts with no blocks in them: p3, p4");
+
+    // the south half, with a door
+    await ops([
+      { op: "fill", from: [0, 0, 64], to: [127, 0, 127], block: "@wall", mode: "solid" },
+      { op: "fill", from: [0, 11, 64], to: [127, 11, 127], block: "@wall", mode: "solid" },
+      { op: "fill", from: [0, 1, 64], to: [0, 10, 127], block: "@wall", mode: "solid" },
+      { op: "fill", from: [127, 1, 64], to: [127, 10, 127], block: "@wall", mode: "solid" },
+      { op: "fill", from: [0, 1, 127], to: [127, 10, 127], block: "@wall", mode: "solid" },
+      { op: "place", feature: "door", at: [30, 1, 127], facing: "south" },
+    ]);
+    expect(text(await review())).toMatch(/p3: not reviewed\np4: not reviewed/);
+    client = await connect(e); // the plan and the verdicts survive a restart
+    for (const p of ["p3", "p4"]) {
+      await review({ part: p });
+      await verdict(p, "pass");
+    }
+    expect(text(await call(client, "finalize", { draft: id, name: "hall" }))).toContain("call submit_for_review");
+    const full = await review();
+    expect(full.isError, text(full)).toBeUndefined();
+    expect(text(full)).toContain("offset: p1-p2");
+    expect(readdirSync(join(e.work, ".vibe", "reviews")).filter((f) => f.includes("-r2-join-p1-p2"))).toHaveLength(2);
+    // line the walls up: the finding goes away
+    await ops([
+      { op: "fill", from: [64, 1, 0], to: [127, 10, 0], block: "@wall", mode: "solid" },
+      { op: "fill", from: [64, 1, 1], to: [126, 10, 1], block: "minecraft:air", mode: "solid" },
+    ]);
+    expect(text(await review())).not.toContain("Joins between parts");
+    const done = await call(client, "finalize", { draft: id, name: "hall" });
+    expect(done.isError, text(done)).toBeUndefined();
+  }, 120_000);
+
+  it("lists the 26 tools", async () => {
     const { client } = await start();
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(26);
     expect(tools.every((t) => t.inputSchema.type === "object")).toBe(true);
   }, 30_000);
 

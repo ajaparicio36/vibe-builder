@@ -841,7 +841,7 @@ var require_bitmapper = __commonJS({
     function bitRetriever(data, depth) {
       let leftOver = [];
       let i = 0;
-      function split2() {
+      function split3() {
         if (i === data.length) {
           throw new Error("Ran out of data");
         }
@@ -884,7 +884,7 @@ var require_bitmapper = __commonJS({
       return {
         get: function(count) {
           while (leftOver.length < count) {
-            split2();
+            split3();
           }
           let returner = leftOver.slice(0, count);
           leftOver = leftOver.slice(count);
@@ -3538,15 +3538,15 @@ var require_rules2 = __commonJS({
     }
     exports.isJSONType = isJSONType;
     function getRules() {
-      const groups = {
+      const groups2 = {
         number: { type: "number", rules: [] },
         string: { type: "string", rules: [] },
         array: { type: "array", rules: [] },
         object: { type: "object", rules: [] }
       };
       return {
-        types: { ...groups, integer: true, boolean: true, null: true },
-        rules: [{ rules: [] }, groups.number, groups.string, groups.array, groups.object],
+        types: { ...groups2, integer: true, boolean: true, null: true },
+        rules: [{ rules: [] }, groups2.number, groups2.string, groups2.array, groups2.object],
         post: { rules: [] },
         all: {},
         keywords: {}
@@ -23596,7 +23596,7 @@ var require_rules = /* @__PURE__ */ __commonJSMin(((exports) => {
   }
   exports.isJSONType = isJSONType;
   function getRules() {
-    const groups = {
+    const groups2 = {
       number: {
         type: "number",
         rules: []
@@ -23616,17 +23616,17 @@ var require_rules = /* @__PURE__ */ __commonJSMin(((exports) => {
     };
     return {
       types: {
-        ...groups,
+        ...groups2,
         integer: true,
         boolean: true,
         null: true
       },
       rules: [
         { rules: [] },
-        groups.number,
-        groups.string,
-        groups.array,
-        groups.object
+        groups2.number,
+        groups2.string,
+        groups2.array,
+        groups2.object
       ],
       post: { rules: [] },
       all: {},
@@ -34230,7 +34230,7 @@ function drawBeside(r, proj, p, n, text2, scale2, taken) {
   taken.push(rect);
   drawText(r, x, y, text2, LABEL_COLOR, scale2);
 }
-function drawLabels(r, proj, [W, H, L], size) {
+function drawLabels(r, proj, [W, H, L], size, origin) {
   const scale2 = size >= 512 ? 2 : 1;
   const visible = proj.visibleFaces;
   const taken = [];
@@ -34252,7 +34252,8 @@ function drawLabels(r, proj, [W, H, L], size) {
   const zOut = [0, 0, zSign];
   const down = [0, -1, 0];
   const ticks = (axis, max, at, out) => {
-    for (let k = 0; k < max; k += 4) drawBeside(r, proj, at(k + 0.5), out, `${axis}${k}`, scale2, taken);
+    const o = origin["xyz".indexOf(axis)] ?? 0;
+    for (let k = (4 - o % 4) % 4; k < max; k += 4) drawBeside(r, proj, at(k + 0.5), out, `${axis}${k + o}`, scale2, taken);
   };
   switch (proj.view) {
     case "front":
@@ -34328,8 +34329,194 @@ function render(d, reg, opts) {
     });
   }
   for (const m of opts.marks ?? []) drawMark(r, proj, m, size);
-  if (opts.labels ?? true) drawLabels(r, proj, shown, size);
+  if (opts.labels ?? true) drawLabels(r, proj, shown, size, opts.origin ?? [0, 0, 0]);
   return ok({ png: encodePng(r.data, width, height), width, height, view: view2 });
+}
+
+// ../core/src/parts.ts
+var PART_SIZE = [64, 48, 64];
+var PART_LIMIT = 64;
+var MAX_PARTS = 64;
+function split2(length, max) {
+  const n = Math.ceil(length / max);
+  return Array.from({ length: n }, (_, i) => [Math.round(i * length / n), Math.round((i + 1) * length / n) - 1]);
+}
+function autoParts([w, h, l]) {
+  const out = [];
+  for (const [y0, y1] of split2(h, PART_SIZE[1])) {
+    for (const [z0, z1] of split2(l, PART_SIZE[2])) {
+      for (const [x0, x1] of split2(w, PART_SIZE[0])) out.push({ name: `p${out.length + 1}`, from: [x0, y0, z0], to: [x1, y1, z1] });
+    }
+  }
+  return out;
+}
+var overlaps = (a, b) => [0, 1, 2].every((i) => a.from[i] <= b.to[i] && b.from[i] <= a.to[i]);
+function checkParts(size, parts) {
+  const out = [];
+  if (parts.length > MAX_PARTS) return fail("bad_params", `A plan has at most ${MAX_PARTS} parts (got ${parts.length}).`);
+  for (const p of parts) {
+    const lo = [0, 1, 2].map((i) => Math.min(p.from[i], p.to[i]));
+    const hi = [0, 1, 2].map((i) => Math.max(p.from[i], p.to[i]));
+    const part = { name: p.name, from: [lo[0] ?? 0, lo[1] ?? 0, lo[2] ?? 0], to: [hi[0] ?? 0, hi[1] ?? 0, hi[2] ?? 0] };
+    for (const i of [0, 1, 2]) {
+      if (part.to[i] >= size[i]) return fail("out_of_bounds", `Part "${p.name}" ends at ${"xyz"[i]}=${part.to[i]}, outside the draft (0..${size[i] - 1}).`);
+      const side = part.to[i] - part.from[i] + 1;
+      if (side > PART_LIMIT) return fail("too_large", `Part "${p.name}" is ${side} long on ${"xyz"[i]}; a part has at most ${PART_LIMIT} per side.`);
+    }
+    for (const q of out) {
+      if (q.name === part.name) return fail("bad_params", `Two parts are named "${p.name}".`);
+      if (overlaps(q, part)) return fail("bad_params", `Parts "${q.name}" and "${p.name}" overlap.`);
+    }
+    out.push(part);
+  }
+  return ok(out);
+}
+function occupied(d, reg) {
+  const air = d.table.keys.map((k) => isAirKey(k, reg));
+  return (i) => air[d.cells[i] ?? 0] === false;
+}
+function partContents(d, reg, parts) {
+  const [W, H, L] = d.size;
+  const occ = occupied(d, reg);
+  const owner = new Uint8Array(d.cells.length);
+  parts.forEach(({ from, to }, n) => {
+    for (let y = from[1]; y <= to[1]; y++) {
+      for (let z = from[2]; z <= to[2]; z++) owner.fill(n + 1, from[0] + z * W + y * W * L, to[0] + 1 + z * W + y * W * L);
+    }
+  });
+  const filled = /* @__PURE__ */ new Set();
+  let loose;
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let z = 0; z < L; z++) {
+      for (let x = 0; x < W; x++, i++) {
+        if (!occ(i)) continue;
+        const part = parts[(owner[i] ?? 0) - 1];
+        if (part) filled.add(part.name);
+        else loose ??= [x, y, z];
+      }
+    }
+  }
+  return { filled, loose };
+}
+var RUN = 3;
+var MIN_GROUP = 4;
+var MAX_OFFSET = 2;
+function groups(cells, width) {
+  const left = new Set(cells.keys());
+  const out = [];
+  for (const start of cells.keys()) {
+    if (!left.delete(start)) continue;
+    const group = [start];
+    for (const c of group) {
+      const u = c % width;
+      for (let dv = -1; dv <= 1; dv++) {
+        for (let du = -1; du <= 1; du++) {
+          if (u + du < 0 || u + du >= width) continue;
+          const j = c + du + dv * width;
+          if (cells.get(j) === cells.get(c) && left.delete(j)) group.push(j);
+        }
+      }
+    }
+    out.push(group);
+  }
+  return out;
+}
+function joinIssues(d, reg, parts) {
+  const [W, , L] = d.size;
+  const occ = occupied(d, reg);
+  const ids = d.table.keys.map(keyId);
+  const index = (p) => (p[0] ?? 0) + (p[2] ?? 0) * W + (p[1] ?? 0) * W * L;
+  const out = [];
+  for (const a of parts) {
+    for (const b of parts) {
+      for (const axis of [0, 1, 2]) {
+        if (a.to[axis] + 1 !== b.from[axis]) continue;
+        const [ui, vi] = axis === 0 ? [2, 1] : axis === 1 ? [0, 2] : [0, 1];
+        const [u0, u1] = [Math.max(a.from[ui], b.from[ui]), Math.min(a.to[ui], b.to[ui])];
+        const [v0, v1] = [Math.max(a.from[vi], b.from[vi]), Math.min(a.to[vi], b.to[vi])];
+        if (u0 > u1 || v0 > v1) continue;
+        const width = u1 - u0 + 1;
+        const at = a.to[axis];
+        const cell = (c, depth) => {
+          const p = [0, 0, 0];
+          p[axis] = depth;
+          p[ui] = u0 + c % width;
+          p[vi] = v0 + Math.floor(c / width);
+          return index(p);
+        };
+        const inA = (k) => at - k;
+        const inB = (k) => at + 1 + k;
+        const room = Math.min(a.to[axis] - a.from[axis], b.to[axis] - b.from[axis]) + 1 >= RUN;
+        const run = (c, side2) => room && [0, 1, 2].every((k) => occ(cell(c, side2(k))));
+        const uniform = (c, side2) => {
+          const id = ids[d.cells[cell(c, side2(0))] ?? 0];
+          return [1, 2].every((k) => ids[d.cells[cell(c, side2(k))] ?? 0] === id) ? id : void 0;
+        };
+        const looseA = /* @__PURE__ */ new Map();
+        const looseB = /* @__PURE__ */ new Map();
+        const changed = /* @__PURE__ */ new Map();
+        for (let c = 0; c < width * (v1 - v0 + 1); c++) {
+          const [oa, ob] = [occ(cell(c, inA(0))), occ(cell(c, inB(0)))];
+          if (oa && !ob && run(c, inA)) looseA.set(c, "a");
+          else if (ob && !oa && run(c, inB)) looseB.set(c, "b");
+          else if (oa && ob && run(c, inA) && run(c, inB)) {
+            const [ia, ib] = [uniform(c, inA), uniform(c, inB)];
+            if (ia !== void 0 && ib !== void 0 && ia !== ib) changed.set(c, `${ia}|${ib}`);
+          }
+        }
+        const report = (kind, group, text2) => {
+          const us = group.map((c) => u0 + c % width);
+          const vs = group.map((c) => v0 + Math.floor(c / width));
+          const corner = (depth, u, v) => {
+            const p = [0, 0, 0];
+            p[axis] = depth;
+            p[ui] = u;
+            p[vi] = v;
+            return p;
+          };
+          const from = corner(at, Math.min(...us), Math.min(...vs));
+          const to = corner(at + 1, Math.max(...us), Math.max(...vs));
+          out.push({ parts: [a.name, b.name], kind, from, to, message: `${a.name}-${b.name} at ${from.join(",")}..${to.join(",")}: ${text2}` });
+        };
+        const matchedB = /* @__PURE__ */ new Set();
+        const side = (mine, other, name, next, depth) => {
+          for (const group of groups(mine, width)) {
+            if (group.length < MIN_GROUP || mine === looseB && group.every((c) => matchedB.has(c))) continue;
+            let best = { n: 0, du: 0, dv: 0 };
+            for (let dv = -MAX_OFFSET; dv <= MAX_OFFSET; dv++) {
+              for (let du = -MAX_OFFSET; du <= MAX_OFFSET; du++) {
+                const n = group.filter((c) => c % width + du >= 0 && c % width + du < width && other.has(c + du + dv * width)).length;
+                if (n > best.n) best = { n, du, dv };
+              }
+            }
+            if (best.n * 2 >= group.length) {
+              for (const c of group) matchedB.add(c + best.du + best.dv * width);
+              const moves = [[best.du, "xyz"[ui]], [best.dv, "xyz"[vi]]].filter(([n]) => n !== 0).map(([n, ax]) => `${Math.abs(Number(n))} on ${ax}`);
+              report("offset", group, `${group.length} cells of ${name} continue in ${next} but shifted by ${moves.join(" and ")}. Line them up.`);
+              continue;
+            }
+            const us = group.map((c) => c % width);
+            const vs = group.map((c) => Math.floor(c / width));
+            const [gu0, gu1, gv0, gv1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+            if (gu1 - gu0 >= 2 && gv1 - gv0 >= 2) {
+              let full = 0;
+              for (let v = gv0; v <= gv1; v++) for (let u = gu0; u <= gu1; u++) if (occ(cell(u + v * width, depth))) full++;
+              if (full >= 0.6 * (gu1 - gu0 + 1) * (gv1 - gv0 + 1)) continue;
+            }
+            report("stops", group, `${group.length} cells of ${name} stop at the join and nothing carries on in ${next}. Continue them or close the end off.`);
+          }
+        };
+        side(looseA, looseB, a.name, b.name, at);
+        side(looseB, looseA, b.name, a.name, at + 1);
+        for (const group of groups(changed, width)) {
+          if (group.length < MIN_GROUP) continue;
+          const [ia, ib] = (changed.get(group[0] ?? 0) ?? "|").split("|");
+          report("material", group, `${group.length} cells change from ${ia} to ${ib} exactly at the join.`);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 // ../core/src/schem/schem.ts
@@ -35100,6 +35287,22 @@ import path2 from "node:path";
 // src/store.ts
 import { closeSync, mkdirSync as mkdirSync2, openSync, readFileSync as readFileSync8, unlinkSync as unlinkSync2 } from "node:fs";
 import { join as join3 } from "node:path";
+function isVec3(v) {
+  return Array.isArray(v) && v.length === 3 && v.every((n) => isInt(n, 0));
+}
+function readParts(v, size) {
+  if (v === void 0) return [];
+  if (!Array.isArray(v)) return void 0;
+  const out = [];
+  for (const raw of v) {
+    if (typeof raw !== "object" || raw === null) return void 0;
+    const { name, from, to, reviews, verdict } = raw;
+    if (typeof name !== "string" || !NAME_RE.test(name) || !isVec3(from) || !isVec3(to) || !isInt(reviews, 0)) return void 0;
+    if (verdict !== "none" && verdict !== "pending" && verdict !== "pass" && verdict !== "fail") return void 0;
+    out.push({ name, from, to, reviews, verdict });
+  }
+  return checkParts(size, out).ok ? out : void 0;
+}
 var MAX_CHECKPOINTS = 32;
 var CHECKPOINT_CELLS = 64 * 1024 * 1024;
 var MIN_CHECKPOINTS = 4;
@@ -35167,11 +35370,11 @@ var DraftStore = class {
       }
       return mfail(d.error.code, d.error.message, d.error.allowed);
     }
-    return this.add(d.value, type);
+    return this.add(d.value, type, autoParts(size).length > 1);
   }
   /** Registers a draft whose id came from allocateId (e.g. a loaded schematic) and writes it. */
-  add(draft, type = "other") {
-    const e = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0, type };
+  add(draft, type = "other", needsParts = false) {
+    const e = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0, type, needsParts, parts: [] };
     this.mem.set(draft.id, e);
     this.save(e);
     return mok(e);
@@ -35207,7 +35410,9 @@ var DraftStore = class {
     if (!d.ok) return bad(d.error.message);
     if (d.value.id !== id) return bad(`draft id "${d.value.id}" does not match the file name.`);
     const type = isBuildType(rec["type"]) ? rec["type"] : "other";
-    const e = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds, type };
+    const parts = readParts(rec["parts"], d.value.size);
+    if (!parts) return bad("damaged part plan.");
+    const e = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds, type, needsParts: rec["needsParts"] === true, parts };
     this.mem.set(id, e);
     return mok(e);
   }
@@ -35223,7 +35428,9 @@ var DraftStore = class {
           reviewSeq: e.reviewSeq,
           rounds: e.rounds,
           sectionRounds: e.sectionRounds,
-          type: e.type
+          type: e.type,
+          needsParts: e.needsParts,
+          parts: e.parts
         })
       );
       return r.ok ? void 0 : `warning: autosave failed: ${r.error.message}`;
@@ -35293,14 +35500,14 @@ var applyOps = (args, ctx) => withDraft(args, ctx, (entry) => {
   const warning = results.some((r) => r.ok) ? ctx.store.markEdited(entry) : void 0;
   return textOutput({ results }, warning);
 });
-function isVec3(v) {
+function isVec32(v) {
   return Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isInteger(n));
 }
 function regionArg(args) {
   const r = args["region"];
   if (typeof r !== "object" || r === null) return void 0;
   const { from, to } = r;
-  return isVec3(from) && isVec3(to) ? { from, to } : void 0;
+  return isVec32(from) && isVec32(to) ? { from, to } : void 0;
 }
 function view(args, key) {
   const v = args[key];
@@ -35322,8 +35529,9 @@ var renderHandler = (args, ctx) => withDraft(args, ctx, (entry) => {
   const cutY = view(args, "cutY");
   const layerY = view(args, "layerY");
   if (size !== void 0) opts.size = size;
-  if (cutY !== void 0) opts.cutY = cutY;
-  if (layerY !== void 0) opts.layerY = layerY;
+  opts.origin = origin;
+  if (cutY !== void 0) opts.cutY = cutY - origin[1];
+  if (layerY !== void 0) opts.layerY = layerY - origin[1];
   if (typeof args["grid"] === "boolean") opts.grid = args["grid"];
   if (typeof args["labels"] === "boolean") opts.labels = args["labels"];
   const r = render(clone2, ctx.reg, opts);
@@ -35332,7 +35540,7 @@ var renderHandler = (args, ctx) => withDraft(args, ctx, (entry) => {
   return {
     content: [
       { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
-      { type: "text", text: JSON.stringify(region ? { view: v, width, height, origin } : { view: v, width, height }) }
+      { type: "text", text: JSON.stringify({ view: v, width, height }) }
     ]
   };
 });
@@ -35390,6 +35598,10 @@ var handlers = {
 // src/finish.ts
 var MAX_ROUNDS = 6;
 var MAX_SECTION_REVIEWS = 30;
+var MAX_PART_REVIEWS = 4;
+var MAX_JOINS = 30;
+var MAX_JOIN_SHOTS = 3;
+var JOIN_MARGIN = 6;
 var OUTSIDE_VIEWS = ["iso_se", "iso_nw", "front", "back", "side", "side_west"];
 var MAX_DOORS = 24;
 function reviewSize([w, h, l], view2) {
@@ -35411,20 +35623,96 @@ function errMsg4(e) {
 var fail2 = (code, message) => errorOutput({ code, message });
 var exportCtx = (ctx) => ctx.exportCtx;
 var pathLib2 = (x) => x.platform === "win32" ? path2.win32 : path2.posix;
+function partsLeft(entry, ctx) {
+  const { parts, draft } = entry;
+  if (parts.length === 0) {
+    return entry.needsParts ? `this draft is bigger than one part (${PART_SIZE.join("x")}): call plan_parts, then build and review it part by part` : void 0;
+  }
+  const { filled, loose } = partContents(draft, ctx.reg, parts);
+  if (loose) return `the block at ${loose.join(",")} is in no part: extend the plan with plan_parts or remove it`;
+  const open2 = parts.filter((p) => filled.has(p.name) && p.verdict !== "pass" && !(p.verdict === "fail" && p.reviews >= MAX_PART_REVIEWS));
+  if (open2.length === 0) return void 0;
+  const why = { none: "not reviewed", pending: "reviewed, but the critic's verdict is not recorded (record_verdict)", fail: "failed its last review", pass: "" };
+  return `these parts are not done yet:
+${open2.map((p) => `${p.name}: ${why[p.verdict]}`).join("\n")}`;
+}
+function planParts(args, ctx) {
+  return withDraft(args, ctx, (entry) => {
+    const raw = Array.isArray(args["parts"]) ? args["parts"] : autoParts(entry.draft.size);
+    const checked = checkParts(entry.draft.size, raw);
+    if (!checked.ok) return errorOutput(checked.error);
+    entry.parts = checked.value.map((p) => {
+      const old = entry.parts.find((o) => o.name === p.name && o.from.join() === p.from.join() && o.to.join() === p.to.join());
+      return old ?? { ...p, reviews: 0, verdict: "none" };
+    });
+    return textOutput(
+      { parts: entry.parts },
+      ctx.store.save(entry),
+      "Build the parts in this order. After each one: submit_for_review with its name as part, give the result to the critic, then record_verdict. Run the full review when every part with blocks has passed."
+    );
+  });
+}
+function recordVerdict(args, ctx) {
+  return withDraft(args, ctx, (entry) => {
+    const name = str2(args, "part");
+    const part = entry.parts.find((p) => p.name === name);
+    if (!part) return errorOutput({ code: "not_found", message: `no part "${name}"`, allowed: entry.parts.map((p) => p.name) });
+    if (part.verdict !== "pending") return fail2("bad_params", `part "${name}" has no review waiting for a verdict: call submit_for_review with part "${name}" first`);
+    const verdict = args["verdict"] === "pass" ? "pass" : "fail";
+    entry.parts = entry.parts.map((p) => p === part ? { ...p, verdict } : p);
+    const warning = ctx.store.save(entry);
+    const left = partsLeft(entry, ctx);
+    const capped = verdict === "fail" && part.reviews >= MAX_PART_REVIEWS;
+    return textOutput(
+      { part: name, verdict, reviews: part.reviews, maxReviews: MAX_PART_REVIEWS },
+      capped ? `${name} used all ${MAX_PART_REVIEWS} reviews: fix what you can, move on, and tell the user what still fails there.` : void 0,
+      left ?? "Every part is done: call submit_for_review without part for the full review.",
+      warning
+    );
+  });
+}
+function joinShots(entry, joins) {
+  const byJoin = /* @__PURE__ */ new Map();
+  for (const j of joins) byJoin.set(j.parts.join("-"), [...byJoin.get(j.parts.join("-")) ?? [], j]);
+  return [...byJoin].sort((a, b) => b[1].length - a[1].length).slice(0, MAX_JOIN_SHOTS).flatMap(([name, found]) => {
+    const lo = (i) => Math.max(0, Math.min(...found.map((f) => f.from[i])) - JOIN_MARGIN);
+    const hi = (i) => Math.max(...found.map((f) => f.to[i])) + JOIN_MARGIN;
+    const c = cropDraft(entry.draft, [lo(0), lo(1), lo(2)], [hi(0), hi(1), hi(2)]);
+    if (!c.ok) return [];
+    const { draft, origin } = c.value;
+    return ["iso_se", "iso_nw"].map((view2) => ({ name: `join-${name}-${view2}`, target: draft, opts: { view: view2, origin } }));
+  });
+}
 function submitForReview(args, ctx) {
   return withDraft(args, ctx, (entry) => {
-    const region = regionArg(args);
+    const partName = typeof args["part"] === "string" ? args["part"] : void 0;
+    const part = entry.parts.find((p) => p.name === partName);
+    if (partName !== void 0 && !part) {
+      return errorOutput({ code: "not_found", message: `no part "${partName}": call plan_parts first`, allowed: entry.parts.map((p) => p.name) });
+    }
+    if (part && args["region"] !== void 0) return fail2("bad_params", "give either part or region, not both");
+    if (part && part.reviews >= MAX_PART_REVIEWS) {
+      return fail2("bad_params", `part "${part.name}" used all ${MAX_PART_REVIEWS} reviews: move on and report what still fails there`);
+    }
+    const region = part ?? regionArg(args);
     if (!region && entry.rounds >= MAX_ROUNDS) {
       return fail2(
         "bad_params",
         `review cap reached (${MAX_ROUNDS} rounds): finalize the best state and report what still fails`
       );
     }
-    if (region && entry.sectionRounds >= MAX_SECTION_REVIEWS) {
+    if (region && !part && entry.sectionRounds >= MAX_SECTION_REVIEWS) {
       return fail2(
         "bad_params",
         `section review cap reached (${MAX_SECTION_REVIEWS}): do a full review (no region) and finalize`
       );
+    }
+    const { filled } = partContents(entry.draft, ctx.reg, entry.parts);
+    const empty = entry.parts.filter((p) => !filled.has(p.name)).map((p) => p.name);
+    const left = region ? void 0 : partsLeft(entry, ctx);
+    if (left !== void 0) return fail2("bad_params", `no full review yet: ${left}`);
+    if (part && !filled.has(part.name)) {
+      return fail2("bad_params", `part "${part.name}" is empty: build it first, or skip it if nothing belongs there`);
     }
     autoShape(entry.draft, ctx.reg);
     const report = lint(entry.draft, ctx.reg, entry.type);
@@ -35438,22 +35726,24 @@ function submitForReview(args, ctx) {
     }
     const inside = (p) => p[0] >= origin[0] && p[0] < origin[0] + target.size[0] && p[1] >= origin[1] && p[1] < origin[1] + target.size[1] && p[2] >= origin[2] && p[2] < origin[2] + target.size[2];
     const issues = region ? report.issues.filter((i) => inside(i.pos) && !WHOLE_BUILD_RULES.has(i.rule)) : report.issues;
-    const round = region ? entry.sectionRounds + 1 : entry.rounds + 1;
-    const tag = region ? `s${round}` : `r${round}`;
+    const joins = part ? joinIssues(entry.draft, ctx.reg, entry.parts.filter((p) => p === part || p.reviews > 0)).filter((j) => j.parts.includes(part.name)) : region ? [] : joinIssues(entry.draft, ctx.reg, entry.parts);
+    const round = part ? part.reviews + 1 : region ? entry.sectionRounds + 1 : entry.rounds + 1;
+    const tag = part ? `part-${part.name}-${round}` : region ? `s${round}` : `r${round}`;
     const to = [origin[0] + target.size[0] - 1, origin[1] + target.size[1] - 1, origin[2] + target.size[2] - 1];
-    const local = ([x, y, z]) => [x - origin[0], y - origin[1], z - origin[2]];
     const map = walkMap(entry.draft, ctx.reg);
-    const doors = map.doors.filter((d) => inside(d.pos)).map((d, i) => ({ ...d, pos: local(d.pos), label: String(i + 1) }));
-    const shots = OUTSIDE_VIEWS.map((view2) => ({ name: view2, opts: { view: view2 } }));
-    shots.push({ name: "top", opts: { view: "top", marks: doors.slice(0, MAX_DOORS) } });
+    const doors = map.doors.filter((d) => inside(d.pos)).map((d, i) => ({ ...d, label: String(i + 1) }));
+    const mark = (d) => ({ label: d.label, pos: [d.pos[0] - origin[0], d.pos[1] - origin[1], d.pos[2] - origin[2]] });
+    const shown = doors.slice(0, MAX_DOORS);
+    const shots = OUTSIDE_VIEWS.map((view2) => ({ name: view2, target, opts: { view: view2, origin } }));
+    shots.push({ name: "top", target, opts: { view: "top", origin, marks: shown.map(mark) } });
     for (const floor of storeys(map, origin, to)) {
-      const y = floor - origin[1];
-      const marks = doors.slice(0, MAX_DOORS).filter((d) => Math.abs(d.pos[1] - y) <= 1);
-      shots.push({ name: `floor-y${floor}`, opts: { view: "cutaway", cutY: Math.min(y + 1, target.size[1] - 1), marks } });
+      const marks = shown.filter((d) => Math.abs(d.pos[1] - floor) <= 1).map(mark);
+      shots.push({ name: `floor-y${floor}`, target, opts: { view: "cutaway", cutY: Math.min(floor + 1, to[1]) - origin[1], origin, marks } });
     }
+    if (!region) shots.push(...joinShots(entry, joins));
     const files = [];
-    for (const { name, opts } of shots) {
-      const r = render(target, ctx.reg, { ...opts, size: reviewSize(target.size, opts.view) });
+    for (const { name, target: t, opts } of shots) {
+      const r = render(t, ctx.reg, { ...opts, size: reviewSize(t.size, opts.view) });
       if (!r.ok) return errorOutput(r.error);
       files.push({ path: path2.join(ctx.work, ".vibe", "reviews", `${entry.draft.id}-${tag}-${name}.png`), png: r.value.png });
     }
@@ -35467,7 +35757,9 @@ function submitForReview(args, ctx) {
     } catch (e) {
       return fail2("not_found", `cannot read prompts/critic.md: ${errMsg4(e)}`);
     }
-    if (region) {
+    if (part) {
+      entry.parts = entry.parts.map((p) => p === part ? { ...p, reviews: round, verdict: "pending" } : p);
+    } else if (region) {
       entry.sectionRounds = round;
     } else {
       entry.rounds = round;
@@ -35481,16 +35773,22 @@ function submitForReview(args, ctx) {
     }));
     const errors = issues.filter((i) => i.severity === "error").length;
     const lintOut = { errors, warnings: issues.length - errors, issues: issues.slice(0, 50) };
+    const box = { from: origin, to };
     const head = textOutput(
-      region ? { section: round, maxSections: MAX_SECTION_REVIEWS, origin, region: { from: origin, to }, lint: lintOut } : { round, maxRounds: MAX_ROUNDS, lint: lintOut }
+      part ? { part: part.name, review: round, maxReviews: MAX_PART_REVIEWS, region: box, lint: lintOut } : region ? { section: round, maxSections: MAX_SECTION_REVIEWS, region: box, lint: lintOut } : { round, maxRounds: MAX_ROUNDS, lint: lintOut }
     );
     const notes = [
       `Review images:
 ${files.map((f) => f.path).join("\n")}`,
-      region ? `Section review of ${origin.join(",")}..${to.join(",")}. Coordinates in these renders are local to the section: add ${origin.join(",")} to get draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.` : void 0,
+      region ? `Section review of ${origin.join(",")}..${to.join(",")}. All coordinates are draft coordinates. Tell the critic it is a section review. This is not the review finalize needs.` : void 0,
+      part ? `When the critic has answered, call record_verdict for part "${part.name}".` : void 0,
       doors.length > 0 ? `Doors, numbered as on the top and floor renders:
-${doors.slice(0, MAX_DOORS).map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`).join("\n")}${doors.length > MAX_DOORS ? `
+${shown.map((d) => `${d.label}. ${d.id} at ${d.pos.join(",")}`).join("\n")}${doors.length > MAX_DOORS ? `
 and ${doors.length - MAX_DOORS} more` : ""}` : "Doors: none",
+      !region && empty.length > 0 ? `Planned parts with no blocks in them: ${empty.join(", ")}. Fine if nothing belongs there.` : void 0,
+      joins.length > 0 ? `Joins between parts, to check:
+${joins.slice(0, MAX_JOINS).map((j) => `${j.kind}: ${j.message}`).join("\n")}${joins.length > MAX_JOINS ? `
+and ${joins.length - MAX_JOINS} more` : ""}` : void 0,
       checklist(entry.type),
       `Brief:
 ${str2(args, "brief")}`,
@@ -35506,7 +35804,8 @@ function finalize2(args, ctx) {
   if (!NAME_RE.test(name) || isDeviceName(name)) return fail2("bad_params", `invalid schematic name "${name}"`);
   return withDraft(args, ctx, (entry) => {
     if (!(entry.rounds >= MAX_ROUNDS || entry.reviewSeq === entry.editSeq)) {
-      return fail2("bad_params", "call submit_for_review after your last edit");
+      const left = partsLeft(entry, ctx);
+      return fail2("bad_params", left === void 0 ? "call submit_for_review after your last edit" : `not ready to finalize: ${left}`);
     }
     const clone2 = cloneDraft(entry.draft);
     autoShape(clone2, ctx.reg);
@@ -35694,7 +35993,9 @@ function loadSchematic(args, ctx) {
   return textOutput({ draft: id.value, size: draft.size, warnings: shown });
 }
 var finishHandlers = {
+  plan_parts: planParts,
   submit_for_review: submitForReview,
+  record_verdict: recordVerdict,
   finalize: finalize2,
   export_to_minecraft: exportToMinecraft,
   list_schematics: listSchematics,

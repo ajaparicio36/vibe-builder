@@ -1,11 +1,14 @@
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import {
+  autoParts,
+  checkParts,
   createDraft,
   deserializeDraft,
   isBuildType,
   serializeDraft,
   type BuildType,
+  type Part,
   type Draft,
   type Registry,
   type Vec3,
@@ -22,6 +25,36 @@ export interface Entry {
   sectionRounds: number;
   /** What is being built; picks the lint rules and the critic checklist. */
   type: BuildType;
+  /** A new draft bigger than one part: the full review waits until every part passed. Not set for loaded schematics. */
+  needsParts: boolean;
+  parts: PartState[];
+}
+
+export type Verdict = "none" | "pending" | "pass" | "fail";
+export interface PartState extends Part {
+  /** Reviews so far. */
+  readonly reviews: number;
+  /** The critic's answer to the last review, as the builder recorded it. */
+  readonly verdict: Verdict;
+}
+
+function isVec3(v: unknown): v is Vec3 {
+  return Array.isArray(v) && v.length === 3 && v.every((n) => isInt(n, 0));
+}
+
+/** Parts from a draft file; undefined when the list is damaged. */
+function readParts(v: unknown, size: Vec3): PartState[] | undefined {
+  if (v === undefined) return []; // saved before parts existed
+  if (!Array.isArray(v)) return undefined;
+  const out: PartState[] = [];
+  for (const raw of v as unknown[]) {
+    if (typeof raw !== "object" || raw === null) return undefined;
+    const { name, from, to, reviews, verdict } = raw as Record<string, unknown>;
+    if (typeof name !== "string" || !NAME_RE.test(name) || !isVec3(from) || !isVec3(to) || !isInt(reviews, 0)) return undefined;
+    if (verdict !== "none" && verdict !== "pending" && verdict !== "pass" && verdict !== "fail") return undefined;
+    out.push({ name, from, to, reviews, verdict });
+  }
+  return checkParts(size, out).ok ? out : undefined;
 }
 
 export const MAX_CHECKPOINTS = 32;
@@ -111,12 +144,12 @@ export class DraftStore {
       }
       return mfail(d.error.code, d.error.message, d.error.allowed);
     }
-    return this.add(d.value, type);
+    return this.add(d.value, type, autoParts(size).length > 1);
   }
 
   /** Registers a draft whose id came from allocateId (e.g. a loaded schematic) and writes it. */
-  add(draft: Draft, type: BuildType = "other"): McpResult<Entry> {
-    const e: Entry = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0, type };
+  add(draft: Draft, type: BuildType = "other", needsParts = false): McpResult<Entry> {
+    const e: Entry = { draft, editSeq: 0, reviewSeq: -1, rounds: 0, sectionRounds: 0, type, needsParts, parts: [] };
     this.mem.set(draft.id, e);
     this.save(e); // best effort: the caller's next save reports a persistent failure
     return mok(e);
@@ -155,7 +188,9 @@ export class DraftStore {
     if (!d.ok) return bad(d.error.message);
     if (d.value.id !== id) return bad(`draft id "${d.value.id}" does not match the file name.`);
     const type = isBuildType(rec["type"]) ? rec["type"] : "other"; // absent in drafts saved before build types
-    const e: Entry = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds, type };
+    const parts = readParts(rec["parts"], d.value.size);
+    if (!parts) return bad("damaged part plan.");
+    const e: Entry = { draft: d.value, editSeq, reviewSeq, rounds, sectionRounds, type, needsParts: rec["needsParts"] === true, parts };
     this.mem.set(id, e);
     return mok(e);
   }
@@ -173,6 +208,8 @@ export class DraftStore {
           rounds: e.rounds,
           sectionRounds: e.sectionRounds,
           type: e.type,
+          needsParts: e.needsParts,
+          parts: e.parts,
         }),
       );
       return r.ok ? undefined : `warning: autosave failed: ${r.error.message}`;

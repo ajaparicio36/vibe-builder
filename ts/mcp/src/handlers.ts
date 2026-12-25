@@ -64,7 +64,9 @@ export type ToolName =
   | "render"
   | "checkpoint"
   | "revert"
+  | "plan_parts"
   | "submit_for_review"
+  | "record_verdict"
   | "finalize"
   | "export_to_minecraft"
   | "load_schematic"
@@ -178,8 +180,9 @@ const renderHandler: Handler = (args, ctx) =>
     const cutY = view(args, "cutY");
     const layerY = view(args, "layerY");
     if (size !== undefined) opts.size = size;
-    if (cutY !== undefined) opts.cutY = cutY;
-    if (layerY !== undefined) opts.layerY = layerY;
+    opts.origin = origin;
+    if (cutY !== undefined) opts.cutY = cutY - origin[1];
+    if (layerY !== undefined) opts.layerY = layerY - origin[1];
     if (typeof args["grid"] === "boolean") opts.grid = args["grid"];
     if (typeof args["labels"] === "boolean") opts.labels = args["labels"];
     const r = render(clone, ctx.reg, opts);
@@ -188,7 +191,7 @@ const renderHandler: Handler = (args, ctx) =>
     return {
       content: [
         { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
-        { type: "text", text: JSON.stringify(region ? { view: v, width, height, origin } : { view: v, width, height }) },
+        { type: "text", text: JSON.stringify({ view: v, width, height }) },
       ],
     };
   });

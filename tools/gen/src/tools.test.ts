@@ -26,7 +26,7 @@ const GROUPS = {
   Inspect: ["stats", "slice", "lint", "diff"],
   See: ["render"],
   History: ["checkpoint", "revert"],
-  Finish: ["submit_for_review", "finalize", "export_to_minecraft"],
+  Finish: ["plan_parts", "submit_for_review", "record_verdict", "finalize", "export_to_minecraft"],
   Load: ["load_schematic", "list_schematics"],
 } satisfies Record<string, string[]>;
 const TOOL_NAMES = Object.values(GROUPS).flat().sort();
@@ -92,16 +92,16 @@ function walk(node: unknown, where: string, problems: string[]): void {
 }
 
 describe("spec/tools.json structure", () => {
-  it("has exactly the 24 tools, in the catalog groups", () => {
+  it("has exactly the 26 tools, in the catalog groups", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(TOOL_NAMES);
-    expect(TOOL_NAMES).toHaveLength(24);
+    expect(TOOL_NAMES).toHaveLength(26);
     for (const [group, names] of Object.entries(GROUPS)) {
       expect(tools.filter((t) => t.group === group).map((t) => t.name).sort(), group).toEqual([...names].sort());
     }
   });
 
   it("compiles every bundled inputSchema with Ajv 2020 (strict)", () => {
-    expect(validators.size).toBe(24);
+    expect(validators.size).toBe(26);
   });
 
   it("uses plain closed objects with no top-level combinators", () => {

@@ -1248,7 +1248,7 @@
           },
           "region": {
             "$ref": "#/$defs/Region",
-            "description": "Render only this box of the draft (a section). Coordinates in the image are local to the box: add the box's minimum corner to get draft coordinates. cutY and layerY are local too."
+            "description": "Render only this box of the draft (a section). Labels, cutY and layerY stay in draft coordinates."
           },
           "size": {
             "type": "integer",
@@ -1335,9 +1335,56 @@
       }
     },
     {
+      "name": "plan_parts",
+      "group": "Finish",
+      "description": "Splits a big draft into parts that are built and reviewed one at a time. Required for a new draft bigger than 64x48x64. Without parts it makes an even grid of at most 64x48x64 each, ground level first. Give your own parts to cut along the building instead, for example one per wing or tower: at most 64 per side, no overlaps, and every block must lie in one. Calling it again keeps the reviews of parts that did not change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "description": "Your own parts, in building order. Leave out for an even grid.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "$ref": "#/$defs/Name",
+                  "description": "Part name, such as west_wing."
+                },
+                "from": {
+                  "$ref": "#/$defs/Vec3"
+                },
+                "to": {
+                  "$ref": "#/$defs/Vec3"
+                }
+              },
+              "required": [
+                "name",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "submit_for_review",
       "group": "Finish",
-      "description": "Runs lint and renders two isometrics, all four walls, the top and a cutaway of each storey to PNG files for the critic subagent. Returns the file paths, a numbered door list, the critic rubric and one of the images. Finalize needs a full review (no region) after your last edit. With region it is a section review: only that box is rendered and only its lint issues are listed; it does not count as the review finalize needs or against the 6-round cap, and a draft gets at most 30 section reviews.",
+      "description": "Runs lint and renders two isometrics, all four walls, the top and a cutaway of each storey to PNG files for the critic subagent. Returns the file paths, a numbered door list, the checklist for the build type, the critic rubric and one of the images. Finalize needs a full review (no part, no region) after your last edit. With part it reviews one part of the plan, up to 4 times each; a full review is refused until every part with blocks has passed, and then also checks the joins between parts. With region it looks at any box you like, up to 30 times per draft. Coordinates are always draft coordinates.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1355,12 +1402,50 @@
           },
           "region": {
             "$ref": "#/$defs/Region",
-            "description": "Section review: the box to review, at most 64 per side works best. Coordinates in its renders are local to the box; the reply gives the box's origin to add back."
+            "description": "Review any box of the draft, at most 64 per side works best. It does not count as a part review."
+          },
+          "part": {
+            "$ref": "#/$defs/Name",
+            "description": "Review this part of the plan from plan_parts."
           }
         },
         "required": [
           "draft",
           "brief"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "record_verdict",
+      "group": "Finish",
+      "description": "Records what the critic subagent answered for a part you submitted. Pass on its verdict exactly, never your own opinion. A failed part must be fixed and submitted again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Draft id returned by new_draft or load_schematic."
+          },
+          "part": {
+            "$ref": "#/$defs/Name",
+            "description": "Part that was reviewed."
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail"
+            ],
+            "description": "The critic's verdict line."
+          }
+        },
+        "required": [
+          "draft",
+          "part",
+          "verdict"
         ],
         "additionalProperties": false
       }

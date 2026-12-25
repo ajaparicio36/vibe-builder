@@ -32,22 +32,22 @@ The tools are named `mcp__plugin_vibe-builder_vibe-builder__<tool>`. This file u
 
 Stop after 6 review rounds. The server refuses a 7th. After round 6, do not submit again: fix lint errors only, check with `lint`, then `finalize` and tell the user which criteria still fail.
 
-## Big builds in sections
+## Big builds in parts
 
-When the build is more than 64 blocks on any side, work in sections of at most 64 per side.
+A new draft bigger than 64 x 48 x 64 is built in parts. The server refuses the full review until every part with blocks has passed its own.
 
-1. Plan the whole massing first and make one draft at the full size.
-2. Build the sections in order: the ground floor first, then the parts above and beside it.
-3. After each section, call `submit_for_review` with that section's `region` and launch the critic with the brief, the section's PNG paths, its door list and its lint summary. Tell the critic it is a section review.
-4. The section renders use coordinates local to the section. The reply gives the section's origin: add it to every coordinate in the critic's fixes before you edit.
-5. Section reviews do not use up the 6 review rounds and do not unlock `finalize`. A draft gets at most 30 of them.
-6. When every section passes, do full reviews (no `region`) to check the whole silhouette, then finalize.
+1. **Plan.** Decide the whole massing first: footprint, heights, where the entrances and stairs go. Make one draft at the full size, then call `plan_parts`. The default is an even grid of at most 64 x 48 x 64 each. Give your own parts when the building has natural ones, such as wings or towers, so that joins fall at corners and not in the middle of a facade.
+2. **Build one part.** Follow the plan order, ground level first. Carry walls, floors and roofs right up to the edge of the part, at the same height and with the same blocks as the neighbour that is already there.
+3. **Review it.** Call `submit_for_review` with the part's name as `part`. Launch the critic as in step 6 of the build loop and tell it this is a section review. Give it the join list as well.
+4. **Record it.** Call `record_verdict` with the critic's answer, word for word. On `fail`, fix the list and submit the part again. A part gets at most 4 reviews. After that, move on and tell the user what still fails there.
+5. **Next part.** Go back to 2 until every part has passed.
+6. **The whole.** Call `submit_for_review` without `part`. It also compares the parts where they meet and renders the worst joins close up. Give the critic the join list and all the paths. Then fix, review again and finalize as usual.
 
-Use `render` with a `region` to look at one part closely between reviews.
+Use `render` or `submit_for_review` with a `region` to look at any other box closely. All coordinates, on images and in lists, are draft coordinates.
 
 ## Remix
 
-To change an existing schematic, call `list_schematics`, then `load_schematic` with a name from that list and the `type` of the build. It returns a new draft id with its review rounds at 0. Do the same to change a build you already finalized or one that hit the round cap. Apply the user's change, then follow the loop from step 4. Use `replace` for palette swaps and `transform` to move or mirror parts.
+To change an existing schematic, call `list_schematics`, then `load_schematic` with a name from that list and the `type` of the build. It returns a new draft id with its review rounds at 0. Do the same to change a build you already finalized or one that hit the round cap. Apply the user's change, then follow the loop from step 4. A loaded schematic needs no part plan, whatever its size. Use `replace` for palette swaps and `transform` to move or mirror parts.
 
 ## Report
 

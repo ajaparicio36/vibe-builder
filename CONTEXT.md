@@ -45,8 +45,16 @@ One cycle of submit, render and critique. A draft gets at most 6 rounds.
 _Avoid_: Iteration, pass
 
 **Section review**:
-A review of one box of a big draft (`submit_for_review` with a `region`), with coordinates local to the box. It does not count as a review round and does not unlock finalize. A draft gets at most 30.
+A review of one box of a big draft (`submit_for_review` with a `region`), in draft coordinates. It does not count as a review round and does not unlock finalize. A draft gets at most 30.
 _Avoid_: Partial review, chunk
+
+**Part**:
+One box of a big draft that is built and reviewed on its own, 64 x 48 x 64 by default. All parts with blocks must pass before the full review.
+_Avoid_: Chunk, section, tile
+
+**Join**:
+The face where two parts meet. The full review checks that walls, floors and roofs carry on across it.
+_Avoid_: Seam, border
 
 **Render**:
 A PNG image of a draft. A review makes two isometric views, one of each wall, a top view and a cutaway of each storey.

@@ -27,7 +27,7 @@ To change an existing schematic, ask for a remix and name it, for example: `/vib
 
 Claude builds in rounds. After each round the critic grades renders of the outside, all four walls, the top and the inside of each storey, plus a lint report. A build gets at most 6 full review rounds.
 
-A draft can be up to 256 wide, 192 high and 256 long. For anything over 64 blocks on a side, Claude builds and reviews it in sections of up to 64, then reviews the whole build before it finalizes. Big builds take many more rounds, so they use a lot more of your Claude usage.
+A draft can be up to 256 wide, 192 high and 256 long. A new build bigger than 64 x 48 x 64 is split into parts. Each part must pass its own review, then the joins and the whole build are checked before Claude finalizes. Big builds take many more rounds, so they use a lot more of your Claude usage.
 
 Windows use full glass blocks unless your brief asks for glass panes. Every build gets a clear entrance at ground level.
 

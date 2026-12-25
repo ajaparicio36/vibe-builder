@@ -59,7 +59,14 @@ A dark storey or a balcony with no door is only a warning. The other problems mu
 
 To change an old build, ask Claude to list your schematics and load one. This starts a new draft from that file with the review rounds reset.
 
-A draft is at most 256 wide, 192 high and 256 long. For anything over 64 blocks on a side, Claude builds and reviews it in sections of up to 64, then reviews the whole build before it finalizes.
+A draft is at most 256 wide, 192 high and 256 long. A new build bigger than 64 x 48 x 64 is made in parts:
+
+1. Claude plans the whole shape and splits it, into an even grid or along its wings and towers.
+2. It builds one part at a time. The critic has to pass each part before the whole build can be reviewed.
+3. The parts are compared where they meet: walls, floors or roofs that stop, shift or change material at a join are listed and shown close up.
+4. The critic reviews the whole build, then Claude finalizes.
+
+A part that fails 4 reviews no longer holds up the rest, and Claude tells you what is still wrong with it.
 
 ### Where files go
 

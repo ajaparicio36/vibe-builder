@@ -121,14 +121,14 @@ describe("plugin/server layout", () => {
   });
 
   it.skipIf(!existsSync(server))(
-    "starts without VIBE_SPEC_DIR and lists 24 tools (skipped when plugin/server is absent: run pnpm plugin:build)",
+    "starts without VIBE_SPEC_DIR and lists 26 tools (skipped when plugin/server is absent: run pnpm plugin:build)",
     async () => {
       const env: Record<string, string> = { PATH: process.env["PATH"] ?? "", VIBE_WORKDIR: tmp };
       if (process.platform === "win32") env["SystemRoot"] = process.env["SystemRoot"] ?? "";
       const client = new Client({ name: "t", version: "0" });
       await client.connect(new StdioClientTransport({ command: process.execPath, args: [server], env, cwd: tmp }));
       try {
-        expect((await client.listTools()).tools).toHaveLength(24);
+        expect((await client.listTools()).tools).toHaveLength(26);
       } finally {
         await client.close();
       }
