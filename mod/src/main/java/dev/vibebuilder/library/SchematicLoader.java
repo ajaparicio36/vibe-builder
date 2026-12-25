@@ -13,6 +13,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtAccounterException;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -27,7 +28,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 /** Lenient Sponge .schem (v2 and v3) reader. Files are untrusted: caps, validation, never throws. */
 public final class SchematicLoader {
 	public static final long MAX_FILE_BYTES = 32L * 1024 * 1024;
-	public static final int MAX_DIMENSION = 256;
+	public static final int MAX_DIMENSION = 512;
 	public static final int MAX_PALETTE = 65536;
 	/** Oldest data version (1.13) with the flattened block names this loader understands. */
 	public static final int MIN_DATA_VERSION = 1451;
@@ -57,6 +58,8 @@ public final class SchematicLoader {
 			return read(file);
 		} catch (Invalid e) {
 			return new Failed(e.getMessage());
+		} catch (OutOfMemoryError e) {
+			return new Failed("not enough memory: give Minecraft more in the launcher");
 		} catch (Exception e) {
 			String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
 			return new Failed("could not read file: " + (detail.length() > 120 ? detail.substring(0, 120) : detail));
@@ -67,7 +70,17 @@ public final class SchematicLoader {
 		if (Files.size(file) > MAX_FILE_BYTES) {
 			throw new Invalid("file is larger than " + (MAX_FILE_BYTES >> 20) + " MiB");
 		}
-		CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.uncompressedQuota());
+		CompoundTag root;
+		try {
+			root = NbtIo.readCompressed(file, NbtAccounter.uncompressedQuota());
+		} catch (NbtAccounterException e) {
+			// The same class reports nesting depth; only its message tells the two apart.
+			if (!String.valueOf(e.getMessage()).contains("too big")) {
+				throw e;
+			}
+			throw new Invalid("unpacks to more than " + (NbtAccounter.UNCOMPRESSED_NBT_QUOTA >> 20)
+				+ " MiB (about 104 million blocks): split it into smaller files");
+		}
 		Optional<CompoundTag> v3 = root.getCompound("Schematic");
 		CompoundTag s = v3.orElse(root);
 		int version = s.getInt("Version").orElseThrow(() -> new Invalid("missing schematic version"));
@@ -167,6 +180,10 @@ public final class SchematicLoader {
 
 	/** Decodes exactly {@code expected} varints, each below {@code paletteSize}; anything else is invalid. */
 	private static int[] decode(byte[] data, int paletteSize, long expected) throws Invalid {
+		// Every varint takes at least one byte: refuse before allocating for a size the data cannot fill.
+		if (data.length < expected) {
+			throw new Invalid("block data has at most " + data.length + " cells, expected " + expected);
+		}
 		int[] cells = new int[(int) expected];
 		int count = 0;
 		int pos = 0;
