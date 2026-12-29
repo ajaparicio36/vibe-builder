@@ -187,9 +187,9 @@ public final class DiffIndex {
 	/**
 	 * Emits MISSING and WRONG cells within {@code radius} blocks of {@code camera}, 16^3 sections nearest-first
 	 * (by section-centre distance; cells inside a section are in no particular order), at most {@code cap}.
-	 * {@code layerY} is a schematic-local y.
+	 * {@code layerY} is a schematic-local y; {@code upTo} adds every layer below it.
 	 */
-	public void forEachVisible(BlockPos camera, int radius, OptionalInt layerY, int cap, VisibleSink sink) {
+	public void forEachVisible(BlockPos camera, int radius, OptionalInt layerY, boolean upTo, int cap, VisibleSink sink) {
 		if (status == null || cap <= 0) {
 			return;
 		}
@@ -197,7 +197,8 @@ public final class DiffIndex {
 		int minY = box.minY();
 		int maxY = box.maxY();
 		if (layerY.isPresent()) {
-			minY = maxY = placement.origin().getY() + layerY.getAsInt();
+			maxY = placement.origin().getY() + layerY.getAsInt();
+			minY = upTo ? minY : maxY;
 		}
 		long r2 = (long) radius * radius;
 		int sx0 = SectionPos.blockToSectionCoord(box.minX());

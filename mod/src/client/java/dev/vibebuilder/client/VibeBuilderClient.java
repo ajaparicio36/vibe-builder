@@ -13,7 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
@@ -33,7 +32,6 @@ public class VibeBuilderClient implements ClientModInitializer {
 		FolderWatcher.start();
 		HologramRenderer.register();
 		Materials.register();
-		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((mc, level) -> onLevel(mc, level));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> PlacementStore.flush());
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			onLevel(mc, mc.level);
@@ -42,7 +40,10 @@ public class VibeBuilderClient implements ClientModInitializer {
 		});
 	}
 
-	/** Idempotent: both the level-change event and the tick call it, only a real change does anything. */
+	/**
+	 * Called every tick, only a real change does anything. Not from Fabric's level-change event: at login that fires
+	 * before the player exists, so {@code getCurrentServer()} is null and nothing could be saved or restored.
+	 */
 	private static void onLevel(Minecraft mc, @Nullable ClientLevel level) {
 		if (level == lastLevel) {
 			return;

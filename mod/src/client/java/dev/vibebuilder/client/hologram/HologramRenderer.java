@@ -39,7 +39,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** Draws the placed schematic's box (PLACING) or its missing/wrong cells (LOCKED) and drives the diff build. */
+/** Draws the placed schematic's box (PLACING) and its missing/wrong cells (LOCKED, or the PLACING preview) and drives the diff build. */
 public final class HologramRenderer {
 	private static final int BUILD_BUDGET = 32768;
 	private static final int CELL_CAP = 20000;
@@ -65,7 +65,7 @@ public final class HologramRenderer {
 	private record Ghost(List<BlockStateModelPart> parts, int[] tints) {}
 
 	/** Everything the cached cell list depends on. */
-	private record Key(DiffIndex index, int version, BlockPos camera, boolean reveal, OptionalInt layer) {}
+	private record Key(DiffIndex index, int version, BlockPos camera, boolean reveal, OptionalInt layer, boolean upTo) {}
 
 	private static @Nullable Key cachedKey;
 	private static List<Cell> cachedCells = List.of();
@@ -98,7 +98,7 @@ public final class HologramRenderer {
 
 	private static void tick(Minecraft mc) {
 		DiffIndex index = HologramState.index();
-		if (HologramState.mode() != HologramState.Mode.LOCKED || index == null) {
+		if (index == null) {
 			// the key holds the index, and so the whole schematic: let go, or a cleared build stays in memory
 			cachedKey = null;
 			cachedCells = List.of();
@@ -155,7 +155,7 @@ public final class HologramRenderer {
 		}
 		BlockState[] found = new BlockState[1];
 		// radius 0 around the cell itself: forEachVisible is the index's only per-cell read
-		index.forEachVisible(pos, 0, HologramState.layer(), 1, (world, target, status) -> found[0] = target);
+		index.forEachVisible(pos, 0, HologramState.layer(), HologramState.upTo(), 1, (world, target, status) -> found[0] = target);
 		return found[0];
 	}
 
@@ -174,7 +174,6 @@ public final class HologramRenderer {
 				box(buf, pose, (float) (b.minX() - cam.x), (float) (b.minY() - cam.y), (float) (b.minZ() - cam.z),
 					(float) (b.maxX() + 1 - cam.x), (float) (b.maxY() + 1 - cam.y), (float) (b.maxZ() + 1 - cam.z),
 					PLACING_COLOR, width));
-			return;
 		}
 		DiffIndex index = HologramState.index();
 		if (index == null) {
@@ -224,14 +223,15 @@ public final class HologramRenderer {
 	private static List<Cell> cells(DiffIndex index, BlockPos camera) {
 		boolean reveal = HologramState.reveal();
 		OptionalInt layer = HologramState.layer();
-		Key key = new Key(index, index.version(), camera, reveal, layer);
+		boolean upTo = HologramState.upTo();
+		Key key = new Key(index, index.version(), camera, reveal, layer, upTo);
 		if (!key.equals(cachedKey)) {
 			if (cachedKey == null || cachedKey.index() != index) {
 				GHOSTS.clear();
 			}
 			List<Cell> out = new ArrayList<>();
 			List<Cell> ghostable = new ArrayList<>();
-			index.forEachVisible(camera, RADIUS, layer, CELL_CAP, (world, target, status) -> {
+			index.forEachVisible(camera, RADIUS, layer, upTo, CELL_CAP, (world, target, status) -> {
 				if (status == Matcher.Status.WRONG) {
 					out.add(new Cell(world, WRONG_OUTLINE, WRONG_FILL, null));
 				} else if (target.getRenderShape() == RenderShape.MODEL && !ghost(target).parts().isEmpty()) {

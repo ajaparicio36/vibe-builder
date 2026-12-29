@@ -105,7 +105,7 @@ _Avoid_: Browser, gallery
 ## Mod
 
 **Hologram**:
-The overlay that shows a loaded schematic in the world. While placing it is a box outline; once locked it marks only the blocks still missing or wrong.
+The overlay that shows a loaded schematic in the world. While placing it is a box outline, plus its blocks once you stand still for a second; once locked it marks only the blocks still missing or wrong.
 _Avoid_: Ghost, preview
 
 **Placing**:
@@ -123,6 +123,10 @@ _Avoid_: Mismatch
 **Layer mode**:
 Showing a single height layer of the hologram, stepped with Page Up and Page Down.
 _Avoid_: Slice (that is a draft query in the plugin)
+
+**Shave**:
+Hiding the top layers of a locked hologram one at a time, with Left Alt and the scroll wheel, so everything up to one height still shows. Layer mode shows a single layer instead.
+_Avoid_: Crop, trim
 
 **Materials screen**:
 The chest-style screen, opened with `B` while locked, that lists the blocks still to place and how many you carry.

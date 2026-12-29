@@ -30,12 +30,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Remembers locked placements per world and dimension in {@code <configDir>/vibebuilder/placements.json}:
- * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer}}}}}}.
+ * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer, upTo}}}}}}.
  * CLIENT THREAD ONLY. The file is untrusted input: anything of the wrong shape is ignored.
  */
 public final class PlacementStore {
 	/** A restored placement; the schematic's size comes from the freshly loaded file, not from here. */
-	public record Saved(BlockPos origin, Rotation rotation, Mirror mirror, boolean locked, OptionalInt layer) {}
+	public record Saved(BlockPos origin, Rotation rotation, Mirror mirror, boolean locked, OptionalInt layer, boolean upTo) {}
 
 	private static final long FLUSH_INTERVAL_MS = 1000;
 
@@ -101,7 +101,8 @@ public final class PlacementStore {
 			boolean locked = e.get("locked") instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
 			OptionalInt layer = e.get("layer") instanceof JsonPrimitive p && p.isNumber()
 				? OptionalInt.of(p.getAsInt()) : OptionalInt.empty();
-			return new Saved(origin, rotation, mirror, locked, layer);
+			boolean upTo = e.get("upTo") instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
+			return new Saved(origin, rotation, mirror, locked, layer, upTo);
 		} catch (RuntimeException ex) {
 			return null;
 		}
@@ -132,6 +133,7 @@ public final class PlacementStore {
 		e.addProperty("locked", true);
 		if (HologramState.layer().isPresent()) {
 			e.addProperty("layer", HologramState.layer().getAsInt());
+			e.addProperty("upTo", HologramState.upTo());
 		}
 		files.add(rel, e);
 		dirty = true;

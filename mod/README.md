@@ -40,6 +40,7 @@ Keys are in the "Vibe Builder" group in Controls and work while no screen is ope
 | `R` | Rotate clockwise |
 | `M` | Cycle mirror |
 | `Enter` | Lock or unlock |
+| `Left Alt` (hold) + scroll | Shave the locked hologram one layer at a time from the top, or bring layers back |
 | `Page Up`, `Page Down` | Show one layer higher or lower |
 | `V` (hold) | Show the block that belongs where you look |
 | `B` | Open the materials screen |
