@@ -15,7 +15,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -105,13 +104,13 @@ public final class Library {
 		if (saved != null) {
 			Placement p = new Placement(saved.origin(), saved.rotation(), saved.mirror(), s.width(), s.height(), s.length());
 			HologramState.activate(file, s, p, saved.locked() ? Mode.LOCKED : Mode.PLACING);
-			HologramState.setLayer(saved.layer());
+			HologramState.setLayer(saved.layer(), saved.upTo());
 			PlacementControls.setFollow(false);
+			PlacementStore.remember(); // now the active one: the file to bring back at the next login
 			return;
 		}
 		Placement p = new Placement(crosshairOrigin(Minecraft.getInstance()), Rotation.NONE, Mirror.NONE, s.width(), s.height(), s.length());
 		HologramState.activate(file, s, p, Mode.PLACING);
-		HologramState.setLayer(OptionalInt.empty());
 		PlacementControls.setFollow(true);
 	}
 

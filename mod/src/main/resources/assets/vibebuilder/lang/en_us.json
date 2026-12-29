@@ -4,6 +4,7 @@
 	"key.vibebuilder.reveal": "Reveal target block (hold)",
 	"key.vibebuilder.layer_up": "Layer up",
 	"key.vibebuilder.layer_down": "Layer down",
+	"key.vibebuilder.shave_layers": "Shave layers (hold and scroll)",
 	"key.vibebuilder.rotate": "Rotate hologram",
 	"key.vibebuilder.mirror": "Cycle mirror",
 	"key.vibebuilder.nudge_left": "Nudge left",
@@ -56,5 +57,7 @@
 	"vibebuilder.paste.progress": "%1$s: %2$s%%",
 	"vibebuilder.paste.needs_local_world": "Paste needs a world running in this game (single-player or a LAN world you host). On a dedicated server use WorldEdit with the file from schematics/vibe/.",
 	"vibebuilder.paste.no_hologram": "Lock a hologram first, then paste",
+	"vibebuilder.layers.up_to": "Showing layers 1 to %1$s of %2$s",
+	"vibebuilder.layers.all": "Showing all layers",
 	"vibebuilder.hologram.cleared": "Hologram cleared"
 }

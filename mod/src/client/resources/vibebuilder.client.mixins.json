@@ -3,7 +3,8 @@
 	"package": "dev.vibebuilder.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ClientLevelMixin"
+		"ClientLevelMixin",
+		"MouseHandlerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

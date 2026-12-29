@@ -299,9 +299,13 @@ class DiffIndexTest {
 		Schematic s = stone(2, 3, 2);
 		DiffIndex d = built(s, at(s, new BlockPos(0, 70, 0), Rotation.NONE, Mirror.NONE), new FakeWorld());
 		List<BlockPos> got = new ArrayList<>();
-		d.forEachVisible(new BlockPos(0, 70, 0), 100, OptionalInt.of(1), 1000, (pos, t, st) -> got.add(pos));
+		d.forEachVisible(new BlockPos(0, 70, 0), 100, OptionalInt.of(1), false, 1000, (pos, t, st) -> got.add(pos));
 		assertEquals(4, got.size());
 		assertTrue(got.stream().allMatch(p -> p.getY() == 71));
+		got.clear();
+		d.forEachVisible(new BlockPos(0, 70, 0), 100, OptionalInt.of(1), true, 1000, (pos, t, st) -> got.add(pos));
+		assertEquals(8, got.size()); // up to layer 1: layers 0 and 1
+		assertTrue(got.stream().allMatch(p -> p.getY() <= 71));
 	}
 
 	@Test
@@ -312,7 +316,7 @@ class DiffIndexTest {
 		w.blocks.put(new BlockPos(1, 0, 0), Blocks.DIRT.defaultBlockState());
 		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), w);
 		List<Matcher.Status> got = new ArrayList<>();
-		d.forEachVisible(BlockPos.ZERO, 50, OptionalInt.empty(), 10, (pos, t, st) -> got.add(st));
+		d.forEachVisible(BlockPos.ZERO, 50, OptionalInt.empty(), false, 10, (pos, t, st) -> got.add(st));
 		assertEquals(List.of(Matcher.Status.WRONG), got);
 	}
 
@@ -323,7 +327,7 @@ class DiffIndexTest {
 		BlockPos camera = new BlockPos(50, 0, 50);
 		List<Long> centreDist = new ArrayList<>();
 		List<BlockPos> first = new ArrayList<>();
-		d.forEachVisible(camera, 200, OptionalInt.empty(), 100000, (pos, t, st) -> {
+		d.forEachVisible(camera, 200, OptionalInt.empty(), false, 100000, (pos, t, st) -> {
 			long dx = (pos.getX() >> 4 << 4) + 8 - camera.getX();
 			long dz = (pos.getZ() >> 4 << 4) + 8 - camera.getZ();
 			centreDist.add(dx * dx + dz * dz);
@@ -344,7 +348,7 @@ class DiffIndexTest {
 		Schematic s = stone(16, 4, 16);
 		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), new FakeWorld());
 		int[] n = {0};
-		d.forEachVisible(BlockPos.ZERO, 100, OptionalInt.empty(), 37, (pos, t, st) -> n[0]++);
+		d.forEachVisible(BlockPos.ZERO, 100, OptionalInt.empty(), false, 37, (pos, t, st) -> n[0]++);
 		assertEquals(37, n[0]);
 	}
 
@@ -353,7 +357,7 @@ class DiffIndexTest {
 		Schematic s = stone(64, 1, 1);
 		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), new FakeWorld());
 		int[] n = {0};
-		d.forEachVisible(BlockPos.ZERO, 10, OptionalInt.empty(), 1000, (pos, t, st) -> n[0]++);
+		d.forEachVisible(BlockPos.ZERO, 10, OptionalInt.empty(), false, 1000, (pos, t, st) -> n[0]++);
 		assertEquals(11, n[0]); // x = 0..10
 	}
 
@@ -372,7 +376,7 @@ class DiffIndexTest {
 				FakeWorld w = new FakeWorld();
 				DiffIndex d = built(s, p, w);
 				Set<BlockPos> got = new HashSet<>();
-				d.forEachVisible(new BlockPos(-7, 5, 9), 100, OptionalInt.empty(), 100, (pos, t, st) -> got.add(pos));
+				d.forEachVisible(new BlockPos(-7, 5, 9), 100, OptionalInt.empty(), false, 100, (pos, t, st) -> got.add(pos));
 				assertEquals(expected, got, r + " " + m);
 				BlockPos target = p.toWorld(2, 1, 4);
 				w.blocks.put(target, STONE);

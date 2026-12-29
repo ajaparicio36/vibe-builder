@@ -155,17 +155,22 @@ All keys are in the "Vibe Builder" group in Controls, so you can rebind them. Th
 | `R` | Rotate 90 degrees clockwise |
 | `M` | Cycle the mirror: none, left-right, front-back |
 | `Enter` | Lock or unlock the hologram |
+| `Left Alt` (hold) + scroll | On a locked hologram: scroll down to shave off the top layer, up to bring it back. The hotbar does not move |
 | `Page Up` / `Page Down` | Show one layer higher / lower. Going down past layer 0 shows all layers |
 | `V` (hold) | Show the name of the block that belongs at the spot you look at |
 | `B` | Open or close the materials screen |
 
 Moving, rotating and mirroring work only before you lock. The first nudge, rotation, mirror or lock stops the hologram from following your crosshair. Unlock to move it again.
 
+While placing you see a white box. Stand still for 1 second and the blocks show too. They hide again when you or the hologram moves.
+
 ### Lock and build
 
 Lock the hologram with `Enter`. The mod then compares the world with the schematic. Missing blocks show as see-through copies of the block that belongs there, for the 4096 nearest to you, and the rest show as cyan outlines until you get closer. Blocks with no normal model, such as water or invisible blocks, also show as outlines. Blocks that are wrong show in red. Correct blocks are not drawn. Hold `V` to see which block belongs where you look.
 
-The mod remembers each schematic's position, rotation, mirror, lock and layer, and restores them when you load it again.
+To build from the ground up, hold `Left Alt` and scroll down until only the first layer is left. Scroll up one step each time you finish a layer. `/vibe paste` still pastes the whole build.
+
+The mod remembers each locked schematic's position, rotation, mirror and layers, per world or server. The one you used last comes back when you log in again. A hologram you never locked is not saved.
 
 ### Materials screen
 

@@ -5,6 +5,7 @@ import dev.vibebuilder.client.hologram.PlacementStore;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.HologramState.Mode;
 import dev.vibebuilder.hologram.Placement;
+import dev.vibebuilder.library.Schematic;
 import java.nio.file.Path;
 import java.util.OptionalInt;
 import java.util.function.UnaryOperator;
@@ -24,6 +25,7 @@ public final class PlacementControls {
 	private static final KeyMapping REVEAL = key("reveal", InputConstants.KEY_V);
 	private static final KeyMapping LAYER_UP = key("layer_up", InputConstants.KEY_PAGEUP);
 	private static final KeyMapping LAYER_DOWN = key("layer_down", InputConstants.KEY_PAGEDOWN);
+	private static final KeyMapping SHAVE_LAYERS = key("shave_layers", InputConstants.KEY_LALT);
 	private static final KeyMapping ROTATE = key("rotate", InputConstants.KEY_R);
 	private static final KeyMapping MIRROR = key("mirror", InputConstants.KEY_M);
 	private static final KeyMapping NUDGE_FORWARD = key("nudge_forward", InputConstants.KEY_UP);
@@ -103,6 +105,23 @@ public final class PlacementControls {
 				setLayer(layer.getAsInt() == 0 ? OptionalInt.empty() : OptionalInt.of(layer.getAsInt() - 1));
 			}
 		}
+		// last, so an edit made this tick restarts the wait
+		HologramState.tickPreview(mc.player.position());
+	}
+
+	/** Scroll with the shave key held on a locked hologram; true when it was used, so the hotbar must not move. */
+	public static boolean onScroll(int wheelY) {
+		Schematic s = HologramState.schematic();
+		if (wheelY == 0 || s == null || HologramState.mode() != Mode.LOCKED || !SHAVE_LAYERS.isDown()) {
+			return false;
+		}
+		HologramState.shaveLayers(Integer.signum(wheelY));
+		PlacementStore.remember();
+		OptionalInt layer = HologramState.layer();
+		Minecraft.getInstance().gui.hud.setOverlayMessage(layer.isPresent()
+			? Component.translatable("vibebuilder.layers.up_to", layer.getAsInt() + 1, s.height())
+			: Component.translatable("vibebuilder.layers.all"), false);
+		return true;
 	}
 
 	private static void followCrosshair(Minecraft mc) {
@@ -155,7 +174,7 @@ public final class PlacementControls {
 		if (HologramState.mode() == Mode.NONE) {
 			return;
 		}
-		HologramState.setLayer(layer);
+		HologramState.setLayer(layer, false);
 		PlacementStore.remember();
 	}
 }
