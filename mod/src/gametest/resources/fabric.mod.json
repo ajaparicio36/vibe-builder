@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "vibebuilder-gametest",
+	"version": "1.0.0",
+	"name": "Vibe Builder client tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"dev.vibebuilder.gametest.HologramClientTest"
+		]
+	}
+}

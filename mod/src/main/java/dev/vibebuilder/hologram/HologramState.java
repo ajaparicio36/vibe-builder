@@ -2,7 +2,11 @@ package dev.vibebuilder.hologram;
 
 import dev.vibebuilder.library.Schematic;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.OptionalInt;
+import java.util.SequencedSet;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -15,6 +19,8 @@ public final class HologramState {
 
 	/** One second without moving before the blocks show while PLACING. */
 	static final int PREVIEW_TICKS = 20;
+	/** More would push the hotkeys off a small screen. */
+	public static final int MAX_PINS = 5;
 
 	private static @Nullable DiffIndex index;
 	private static @Nullable Schematic schematic;
@@ -26,6 +32,10 @@ public final class HologramState {
 	private static boolean upTo;
 	private static @Nullable Vec3 lastPlayerPos;
 	private static int stillTicks;
+	private static boolean hidden;
+	/** The visible layers had something left to place since they were chosen; only then may they move on by themselves. */
+	private static boolean layerWasOpen;
+	private static final SequencedSet<Item> PINS = new LinkedHashSet<>();
 
 	private HologramState() {}
 
@@ -65,12 +75,38 @@ public final class HologramState {
 		return upTo;
 	}
 
+	/** True while the player hides the hologram; the diff keeps running. */
+	public static boolean hidden() {
+		return hidden;
+	}
+
+	public static void setHidden(boolean on) {
+		hidden = on;
+	}
+
+	/** Materials pinned to the panel, oldest first. */
+	public static SequencedSet<Item> pins() {
+		return Collections.unmodifiableSequencedSet(PINS);
+	}
+
+	/** Pins or unpins; the oldest pin makes room when there are {@link #MAX_PINS} already. */
+	public static void togglePin(Item item) {
+		if (!PINS.remove(item)) {
+			if (PINS.size() == MAX_PINS) {
+				PINS.removeFirst();
+			}
+			PINS.add(item);
+		}
+	}
+
 	public static void activate(Path f, Schematic s, Placement p, Mode m) {
 		file = f;
 		schematic = s;
 		placement = p;
 		mode = m;
 		reveal = false;
+		hidden = false;
+		PINS.clear();
 		setLayer(OptionalInt.empty(), false);
 		rebuildIndex();
 	}
@@ -94,6 +130,7 @@ public final class HologramState {
 	public static void setLayer(OptionalInt y, boolean withLayersBelow) {
 		Schematic s = schematic;
 		upTo = withLayersBelow;
+		layerWasOpen = false;
 		layer = y.isPresent() && s != null ? OptionalInt.of(Math.max(0, Math.min(s.height() - 1, y.getAsInt()))) : OptionalInt.empty();
 	}
 
@@ -106,6 +143,34 @@ public final class HologramState {
 		int top = s.height() - 1;
 		int y = layer.orElse(top) + delta;
 		setLayer(y >= top ? OptionalInt.empty() : OptionalInt.of(y), true);
+	}
+
+	/**
+	 * Call every tick: when the last block of the visible layers is placed, moves on to the next layer with something to
+	 * place, or to the whole build. True when it moved. Layers that were already finished when chosen stay.
+	 */
+	public static boolean tickLayerAdvance() {
+		DiffIndex d = index;
+		if (mode != Mode.LOCKED || d == null || !d.built() || layer.isEmpty()) {
+			return false;
+		}
+		if (!visibleLayersDone(d)) {
+			layerWasOpen = true;
+			return false;
+		}
+		if (!layerWasOpen) {
+			return false;
+		}
+		while (layer.isPresent() && visibleLayersDone(d)) {
+			int next = layer.getAsInt() + 1;
+			setLayer(next < d.height() ? OptionalInt.of(next) : OptionalInt.empty(), upTo);
+		}
+		return true;
+	}
+
+	private static boolean visibleLayersDone(DiffIndex d) {
+		int y = layer.getAsInt();
+		return d.layersDone(upTo ? 0 : y, y);
 	}
 
 	/** Call every tick: while PLACING, the blocks show once neither the player nor the hologram moved for a second. */
@@ -129,6 +194,8 @@ public final class HologramState {
 		placement = null;
 		mode = Mode.NONE;
 		reveal = false;
+		hidden = false;
+		PINS.clear();
 		setLayer(OptionalInt.empty(), false);
 	}
 

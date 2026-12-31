@@ -99,12 +99,22 @@ public final class Library {
 		});
 	}
 
+	/** Brings back this world's last locked hologram, if there is one. */
+	public static void restoreActive() {
+		String active = PlacementStore.activeFile();
+		Path file = active == null ? null : resolve(active);
+		if (file != null && Files.isRegularFile(file)) {
+			activate(file, null);
+		}
+	}
+
 	private static void apply(Path file, Schematic s) {
 		PlacementStore.Saved saved = PlacementStore.saved(relative(file));
 		if (saved != null) {
 			Placement p = new Placement(saved.origin(), saved.rotation(), saved.mirror(), s.width(), s.height(), s.length());
 			HologramState.activate(file, s, p, saved.locked() ? Mode.LOCKED : Mode.PLACING);
 			HologramState.setLayer(saved.layer(), saved.upTo());
+			saved.pins().forEach(HologramState::togglePin);
 			PlacementControls.setFollow(false);
 			PlacementStore.remember(); // now the active one: the file to bring back at the next login
 			return;

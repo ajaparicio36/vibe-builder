@@ -17,6 +17,16 @@ loom {
 	}
 }
 
+// `gradlew runClientGameTest` opens a real client in build/run and drives the UI; `gradlew build` only compiles it.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "vibebuilder-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"

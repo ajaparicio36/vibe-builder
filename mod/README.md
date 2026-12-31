@@ -3,6 +3,7 @@
 A client-side Fabric mod for Minecraft Java 26.4. It loads Sponge `.schem` files and helps you build them:
 
 - a hologram you can move, rotate, mirror and lock: missing blocks show as see-through copies of the right block, wrong blocks show red
+- a panel at the top left with progress, the nearest block to place and the keys that work right now
 - a materials screen that shows what is still missing
 - a creative-mode paste with one level of undo
 
@@ -28,20 +29,25 @@ On Windows PowerShell use `.\gradlew build`. If Gradle says it needs "at least J
 
 The jar is `build/libs/vibe-builder-0.1.0.jar`. Copy it to your `mods/` folder with Fabric API. Ignore the `-sources` jar.
 
+`./gradlew runClientGameTest` opens a real client, plays through the hologram features, and saves screenshots under `build/run/clientGameTest/screenshots/`. It uses its own game folder.
+
 ## Keys and commands
 
 Keys are in the "Vibe Builder" group in Controls and work while no screen is open.
 
 | Key | Action |
 |---|---|
-| `K` | Open the schematic library |
+| `J` | Open the schematic library |
 | `Y` | Use the newest new schematic |
 | `Arrow keys`, `Home`, `End` | Nudge the hologram |
-| `R` | Rotate clockwise |
+| `Z` | Rotate clockwise |
 | `M` | Cycle mirror |
 | `Enter` | Lock or unlock |
 | `Left Alt` (hold) + scroll | Shave the locked hologram one layer at a time from the top, or bring layers back |
 | `Page Up`, `Page Down` | Show one layer higher or lower |
+| `Delete` | Cancel placing. Hold it to clear a locked hologram |
+| `H` | Hide or show the hologram |
+| `N` | Shrink or expand the panel |
 | `V` (hold) | Show the block that belongs where you look |
 | `B` | Open the materials screen |
 

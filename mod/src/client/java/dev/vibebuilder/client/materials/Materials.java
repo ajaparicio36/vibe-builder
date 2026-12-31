@@ -11,6 +11,9 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /** The materials key and the build-complete toast. Client thread only. */
@@ -41,6 +44,18 @@ public final class Materials {
 				mc.gui.hud.setOverlayMessage(Component.translatable("vibebuilder.materials.none"), false);
 			}
 		}
+	}
+
+	/** How many of {@code item} the player carries, offhand included. */
+	public static int carried(Player player, Item item) {
+		int n = 0;
+		for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+			if (stack.is(item)) {
+				n += stack.getCount();
+			}
+		}
+		ItemStack off = player.getOffhandItem();
+		return off.is(item) ? n + off.getCount() : n;
 	}
 
 	private static void toast(Minecraft mc) {

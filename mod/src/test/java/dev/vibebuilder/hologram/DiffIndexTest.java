@@ -217,6 +217,7 @@ class DiffIndexTest {
 			sum += d.remaining(p);
 		}
 		assertEquals(d.missing() + d.wrong(), sum);
+		assertEquals(sum == 0, d.layersDone(0, d.height() - 1));
 	}
 
 	@Test
@@ -292,6 +293,24 @@ class DiffIndexTest {
 		d.startBuild(); // a restart zeroes remaining; needed is untouched
 		assertEquals(0, d.remaining(1));
 		assertEquals(32, d.needed(1));
+	}
+
+	@Test
+	void layersDoneFollowsEachLayer() {
+		Schematic s = stone(2, 3, 2);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.CLOCKWISE_90, Mirror.NONE), w);
+		assertFalse(d.layersDone(0, 0));
+		for (BlockPos p : BlockPos.betweenClosed(0, 1, 0, 1, 1, 1)) {
+			w.blocks.put(p.immutable(), STONE);
+			d.invalidate(p, w);
+		}
+		assertTrue(d.layersDone(1, 1));
+		assertFalse(d.layersDone(0, 1));
+		w.blocks.remove(new BlockPos(0, 1, 0)); // broken again
+		d.invalidate(new BlockPos(0, 1, 0), w);
+		assertFalse(d.layersDone(1, 1));
+		assertInvariant(d);
 	}
 
 	@Test

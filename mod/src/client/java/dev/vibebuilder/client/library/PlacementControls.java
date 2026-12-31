@@ -7,6 +7,7 @@ import dev.vibebuilder.hologram.HologramState.Mode;
 import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.library.Schematic;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -21,24 +22,35 @@ import net.minecraft.resources.Identifier;
 public final class PlacementControls {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("vibebuilder", "main"));
 
-	public static final KeyMapping OPEN_LIBRARY = key("open_library", InputConstants.KEY_K);
+	/** Named "library" and "turn", not as before: a new name drops the saved K and R, which clash with Iris and vanilla. */
+	public static final KeyMapping OPEN_LIBRARY = key("library", InputConstants.KEY_J);
 	private static final KeyMapping REVEAL = key("reveal", InputConstants.KEY_V);
 	private static final KeyMapping LAYER_UP = key("layer_up", InputConstants.KEY_PAGEUP);
 	private static final KeyMapping LAYER_DOWN = key("layer_down", InputConstants.KEY_PAGEDOWN);
-	private static final KeyMapping SHAVE_LAYERS = key("shave_layers", InputConstants.KEY_LALT);
-	private static final KeyMapping ROTATE = key("rotate", InputConstants.KEY_R);
-	private static final KeyMapping MIRROR = key("mirror", InputConstants.KEY_M);
+	public static final KeyMapping SHAVE_LAYERS = key("shave_layers", InputConstants.KEY_LALT);
+	public static final KeyMapping ROTATE = key("turn", InputConstants.KEY_Z);
+	public static final KeyMapping MIRROR = key("mirror", InputConstants.KEY_M);
 	private static final KeyMapping NUDGE_FORWARD = key("nudge_forward", InputConstants.KEY_UP);
 	private static final KeyMapping NUDGE_BACK = key("nudge_back", InputConstants.KEY_DOWN);
 	private static final KeyMapping NUDGE_LEFT = key("nudge_left", InputConstants.KEY_LEFT);
 	private static final KeyMapping NUDGE_RIGHT = key("nudge_right", InputConstants.KEY_RIGHT);
 	private static final KeyMapping NUDGE_UP = key("nudge_up", InputConstants.KEY_HOME);
 	private static final KeyMapping NUDGE_DOWN = key("nudge_down", InputConstants.KEY_END);
-	private static final KeyMapping LOCK = key("lock", InputConstants.KEY_RETURN);
+	public static final KeyMapping LOCK = key("lock", InputConstants.KEY_RETURN);
 	public static final KeyMapping USE_NEWEST = key("use_newest", InputConstants.KEY_Y);
+	public static final KeyMapping CLEAR = key("clear", InputConstants.KEY_DELETE);
+	public static final KeyMapping HIDE = key("hide", InputConstants.KEY_H);
+	public static final KeyMapping COMPACT = key("compact", InputConstants.KEY_N);
+	/** Forward, left, back, right. */
+	public static final List<KeyMapping> NUDGES = List.of(NUDGE_FORWARD, NUDGE_LEFT, NUDGE_BACK, NUDGE_RIGHT);
+
+	private static final int CLEAR_TICKS = 20;
 
 	/** True from a fresh activation until the first nudge, rotate, mirror or lock: the origin follows the crosshair. */
 	private static boolean follow;
+	private static boolean clearWasDown;
+	/** Ticks the clear key has been held on a locked hologram; -1 while this press does not count. */
+	private static int clearTicks = -1;
 
 	private PlacementControls() {}
 
@@ -65,6 +77,13 @@ public final class PlacementControls {
 		}
 		while (USE_NEWEST.consumeClick()) {
 			useNewest(mc);
+		}
+		tickClear(mc);
+		while (HIDE.consumeClick()) {
+			HologramState.setHidden(HologramState.mode() != Mode.NONE && !HologramState.hidden());
+		}
+		while (COMPACT.consumeClick()) {
+			PlacementStore.setCompactPanel(!PlacementStore.compactPanel());
 		}
 		while (LOCK.consumeClick()) {
 			toggleLock();
@@ -105,6 +124,10 @@ public final class PlacementControls {
 				setLayer(layer.getAsInt() == 0 ? OptionalInt.empty() : OptionalInt.of(layer.getAsInt() - 1));
 			}
 		}
+		if (HologramState.tickLayerAdvance()) {
+			PlacementStore.remember();
+			mc.gui.hud.setOverlayMessage(Component.translatable("vibebuilder.layers.done", layersText()), false);
+		}
 		// last, so an edit made this tick restarts the wait
 		HologramState.tickPreview(mc.player.position());
 	}
@@ -117,11 +140,55 @@ public final class PlacementControls {
 		}
 		HologramState.shaveLayers(Integer.signum(wheelY));
 		PlacementStore.remember();
-		OptionalInt layer = HologramState.layer();
-		Minecraft.getInstance().gui.hud.setOverlayMessage(layer.isPresent()
-			? Component.translatable("vibebuilder.layers.up_to", layer.getAsInt() + 1, s.height())
-			: Component.translatable("vibebuilder.layers.all"), false);
+		Minecraft.getInstance().gui.hud.setOverlayMessage(layersText(), false);
 		return true;
+	}
+
+	/** "Layers 1 to 5 of 20", "Layer 5 of 20" or "All 20 layers". */
+	public static Component layersText() {
+		Schematic s = HologramState.schematic();
+		int height = s == null ? 0 : s.height();
+		OptionalInt layer = HologramState.layer();
+		if (layer.isEmpty()) {
+			return Component.translatable("vibebuilder.layers.all", height);
+		}
+		return Component.translatable(HologramState.upTo() && layer.getAsInt() > 0 ? "vibebuilder.layers.up_to" : "vibebuilder.layers.single",
+			layer.getAsInt() + 1, height);
+	}
+
+	/** Removes the hologram and forgets where it was. */
+	public static void clear() {
+		HologramState.clear();
+		PlacementStore.forgetActive();
+	}
+
+	/** How far the clear key has been held, 0 to 1. */
+	public static float clearProgress() {
+		return Math.max(0, clearTicks) / (float) CLEAR_TICKS;
+	}
+
+	/** A tap cancels placing; a locked hologram needs the key held, and a press that cancelled never goes on to clear. */
+	private static void tickClear(Minecraft mc) {
+		boolean down = CLEAR.isDown();
+		if (down && !clearWasDown) {
+			if (HologramState.mode() == Mode.PLACING) {
+				follow = false;
+				SchematicLoads.cancelAll();
+				HologramState.clear();
+				Library.restoreActive();
+				mc.gui.hud.setOverlayMessage(Component.translatable("vibebuilder.placing.cancelled"), false);
+			} else if (HologramState.mode() == Mode.LOCKED) {
+				clearTicks = 0;
+			}
+		}
+		clearWasDown = down;
+		if (!down || HologramState.mode() != Mode.LOCKED) {
+			clearTicks = -1;
+		} else if (clearTicks >= 0 && ++clearTicks >= CLEAR_TICKS) {
+			clearTicks = -1;
+			clear();
+			mc.gui.hud.setOverlayMessage(Component.translatable("vibebuilder.hologram.cleared"), false);
+		}
 	}
 
 	private static void followCrosshair(Minecraft mc) {

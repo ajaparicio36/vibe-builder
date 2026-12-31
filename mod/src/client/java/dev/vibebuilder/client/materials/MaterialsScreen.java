@@ -1,5 +1,7 @@
 package dev.vibebuilder.client.materials;
 
+import dev.vibebuilder.client.PasteActions;
+import dev.vibebuilder.client.hologram.PlacementStore;
 import dev.vibebuilder.hologram.DiffIndex;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.materials.MaterialsModel;
@@ -7,14 +9,19 @@ import dev.vibebuilder.materials.MaterialsModel.Model;
 import dev.vibebuilder.materials.MaterialsModel.Row;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -30,6 +37,8 @@ public final class MaterialsScreen extends Screen {
 	private static final long REFRESH_NANOS = 1_000_000_000L;
 	private static final int GREEN = 0x6000FF00;
 	private static final int ORANGE = 0x60FFA000;
+	private static final int PINNED = 0xFFFFD84A;
+	private static final int BUTTON_WIDTH = 96;
 
 	private @Nullable DiffIndex shownIndex;
 	private int shownVersion = -1;
@@ -39,6 +48,30 @@ public final class MaterialsScreen extends Screen {
 
 	public MaterialsScreen() {
 		super(Component.translatable("key.vibebuilder.open_materials"));
+	}
+
+	@Override
+	protected void init() {
+		if (minecraft.getSingleplayerServer() == null) {
+			return; // paste only works on a world running in this game
+		}
+		int y = height - 26;
+		addRenderableWidget(Button.builder(Component.translatable("vibebuilder.materials.paste"),
+			b -> confirm("paste", PasteActions::paste)).bounds(width / 2 - BUTTON_WIDTH - 2, y, BUTTON_WIDTH, 20).build());
+		addRenderableWidget(Button.builder(Component.translatable("vibebuilder.materials.undo"),
+			b -> confirm("undo", PasteActions::undo)).bounds(width / 2 + 2, y, BUTTON_WIDTH, 20).build());
+	}
+
+	/** Asks first; yes runs the action and goes back to the game, no comes back here. */
+	private void confirm(String name, Function<Minecraft, @Nullable String> action) {
+		minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+			minecraft.gui.setScreen(yes ? null : this);
+			String error = yes ? action.apply(minecraft) : null;
+			if (error != null) {
+				minecraft.gui.hud.setOverlayMessage(Component.translatable(error), false);
+			}
+		}, Component.translatable("vibebuilder.confirm." + name, schematicName()),
+			Component.translatable("vibebuilder.confirm." + name + ".body")));
 	}
 
 	@Override
@@ -69,20 +102,9 @@ public final class MaterialsScreen extends Screen {
 			shownIndex = idx;
 			shownVersion = idx.version();
 			shownAt = now;
-			model = MaterialsModel.compute(idx, item -> carried(player, item));
+			model = MaterialsModel.compute(idx, item -> Materials.carried(player, item));
 		}
 		return model;
-	}
-
-	private static int carried(Player player, Item item) {
-		int n = 0;
-		for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-			if (stack.is(item)) {
-				n += stack.getCount();
-			}
-		}
-		ItemStack off = player.getOffhandItem();
-		return off.is(item) ? n + off.getCount() : n;
 	}
 
 	private int totalRows(Model m) {
@@ -146,6 +168,9 @@ public final class MaterialsScreen extends Screen {
 			}
 			g.item(stack, sx, sy);
 			g.itemDecorations(font, stack, sx, sy, countLabel(r.remaining()));
+			if (HologramState.pins().contains(r.item())) {
+				g.outline(sx - 1, sy - 1, 18, 18, PINNED);
+			}
 			if (g.mouseX() >= sx && g.mouseX() < sx + 16 && g.mouseY() >= sy && g.mouseY() < sy + 16) {
 				g.fill(sx, sy, sx + 16, sy + 16, 0x80FFFFFF);
 				tooltip = tooltipFor(stack, r);
@@ -176,12 +201,31 @@ public final class MaterialsScreen extends Screen {
 			Component.translatable("vibebuilder.materials.needed", r.needed()),
 			Component.translatable("vibebuilder.materials.placed", r.placed()),
 			Component.translatable("vibebuilder.materials.carried", r.carried()),
-			Component.translatable("vibebuilder.materials.missing", Math.max(0, r.remaining() - r.carried())));
+			Component.translatable("vibebuilder.materials.missing", Math.max(0, r.remaining() - r.carried())),
+			Component.translatable(HologramState.pins().contains(r.item()) ? "vibebuilder.materials.unpin" : "vibebuilder.materials.pin")
+				.withStyle(ChatFormatting.GRAY));
 	}
 
 	private static String schematicName() {
 		var s = HologramState.schematic();
 		return s == null ? "" : s.name();
+	}
+
+	/** A click on a slot pins that material to the on-screen panel, or unpins it. */
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		Model m = model;
+		if (m != null && event.isLeftMouse()) {
+			int column = Math.floorDiv((int) event.x() - left() - 8, SLOT);
+			int row = Math.floorDiv((int) event.y() - top(m) - TOP_BORDER - 1, SLOT);
+			int i = (scroll + row) * COLUMNS + column;
+			if (column >= 0 && column < COLUMNS && row >= 0 && row < visibleRows(m) && i < m.rows().size()) {
+				HologramState.togglePin(m.rows().get(i).item());
+				PlacementStore.remember();
+				return true;
+			}
+		}
+		return super.mouseClicked(event, doubleClick);
 	}
 
 	@Override

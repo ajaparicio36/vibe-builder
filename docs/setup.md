@@ -138,25 +138,28 @@ The mod only reads `.schem` files. It has no AI and no network code.
 
 ### Open a schematic
 
-Press `K` in game, or run `/vibe library`. The library lists every `.schem` under `<game folder>/schematics/`, newest first. Click one to load it. The hologram starts in placing mode and follows your crosshair.
+Press `J` in game, or run `/vibe library`. The library lists every `.schem` under `<game folder>/schematics/`, newest first. Click one to load it. The hologram starts in placing mode and follows your crosshair.
 
 When a new file lands in `schematics/vibe/` while you are in a world, a toast appears. Press `Y` to use it.
 
 ### Keys
 
-All keys are in the "Vibe Builder" group in Controls, so you can rebind them. They work only while no screen is open.
+All keys are in the "Vibe Builder" group in Controls, so you can rebind them. They work only while no screen is open. A panel at the top left lists the ones you can use right now. It hides with `F1` and `F3`.
 
 | Key | Action |
 |---|---|
-| `K` | Open the schematic library |
+| `J` | Open the schematic library |
 | `Y` | Use the newest new schematic |
 | `Arrow keys` | Nudge the hologram forward, back, left, right (relative to where you face) |
 | `Home` / `End` | Nudge up / down |
-| `R` | Rotate 90 degrees clockwise |
+| `Z` | Rotate 90 degrees clockwise |
 | `M` | Cycle the mirror: none, left-right, front-back |
 | `Enter` | Lock or unlock the hologram |
 | `Left Alt` (hold) + scroll | On a locked hologram: scroll down to shave off the top layer, up to bring it back. The hotbar does not move |
 | `Page Up` / `Page Down` | Show one layer higher / lower. Going down past layer 0 shows all layers |
+| `Delete` | While placing: cancel, and bring back your last locked hologram. When locked: hold for 1 second to clear it |
+| `H` | Hide or show the hologram |
+| `N` | Shrink the panel to one line, or expand it |
 | `V` (hold) | Show the name of the block that belongs at the spot you look at |
 | `B` | Open or close the materials screen |
 
@@ -168,13 +171,17 @@ While placing you see a white box. Stand still for 1 second and the blocks show 
 
 Lock the hologram with `Enter`. The mod then compares the world with the schematic. Missing blocks show as see-through copies of the block that belongs there, for the 4096 nearest to you, and the rest show as cyan outlines until you get closer. Blocks with no normal model, such as water or invisible blocks, also show as outlines. Blocks that are wrong show in red. Correct blocks are not drawn. Hold `V` to see which block belongs where you look.
 
-To build from the ground up, hold `Left Alt` and scroll down until only the first layer is left. Scroll up one step each time you finish a layer. `/vibe paste` still pastes the whole build.
+To build from the ground up, hold `Left Alt` and scroll down until only the first layer is left. When you place the last block of a layer, the next one shows by itself. `/vibe paste` still pastes the whole build.
 
-The mod remembers each locked schematic's position, rotation, mirror and layers, per world or server. The one you used last comes back when you log in again. A hologram you never locked is not saved.
+The panel names the nearest block still to place or fix, with an arrow and the distance.
+
+The mod remembers each locked schematic's position, rotation, mirror, layers and pins, per world or server. The one you used last comes back when you log in again. A hologram you never locked is not saved.
 
 ### Materials screen
 
 Press `B` while locked. The screen looks like a chest. Each slot is a block type that is still missing, with the count it needs. A green slot means you carry enough. An orange slot means you carry some. Hover a slot to see needed, placed, carried and still missing. Scroll for more rows. Blocks you cannot gather in survival are listed under the grid.
+
+Click a slot to pin that material to the panel, up to 5. Click again to unpin it. In a world running in your game, **Paste all** and **Undo paste** do the same as the commands below, after asking you first.
 
 When the last block is in place, a "Build complete" toast appears.
 
@@ -207,7 +214,7 @@ Paste runs in batches, with progress on the action bar. A city-sized paste takes
 | `/vibe-builder:vibe-build` does not exist | Run the two `/plugin` commands again, then restart |
 | Export says no instance found | Start the game once with the mod, or set `VIBE_MC_DIR` to your game folder |
 | Export picked the wrong folder | Pass the instance id or path when Claude asks, or set `VIBE_MC_DIR` |
-| The schematic is not in the library | Check that it is in `<game folder>/schematics/` (or `schematics/vibe/`) and ends in `.schem`. Reopen the library with `K`. The footer shows load errors |
+| The schematic is not in the library | Check that it is in `<game folder>/schematics/` (or `schematics/vibe/`) and ends in `.schem`. Reopen the library with `J`. The footer shows load errors |
 | Library says "No .schem files found" | The folder is empty. Export again, or copy a file in |
 | "Lock a hologram first, then paste" | Press `Enter` on a loaded hologram, then paste |
 | "Paste needs a world running in this game" | You are on a dedicated server. Use WorldEdit with the `.schem` |
