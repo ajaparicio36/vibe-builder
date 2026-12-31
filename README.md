@@ -60,7 +60,7 @@ If Gradle says it needs "at least JVM runtime version 25", it is running on an o
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-25'
 ```
 
-**4. Play.** Press `K` in game, pick the schematic, place it and press `Enter` to lock it. Press `B` for the materials screen. In creative with cheats on, `/vibe paste` builds it and `/vibe undo` takes it back.
+**4. Play.** Press `J` in game, pick the schematic, place it and press `Enter` to lock it. Press `B` for the materials screen. In creative with cheats on, `/vibe paste` builds it and `/vibe undo` takes it back.
 
 Full steps, all keys, export details and troubleshooting: [docs/setup.md](docs/setup.md).
 

@@ -67,7 +67,11 @@ public final class HologramRenderer {
 	/** Everything the cached cell list depends on. */
 	private record Key(DiffIndex index, int version, BlockPos camera, boolean reveal, OptionalInt layer, boolean upTo) {}
 
+	/** The missing or wrong cell closest to the camera, and the block that belongs there. */
+	public record Nearest(BlockPos pos, BlockState target) {}
+
 	private static @Nullable Key cachedKey;
+	private static @Nullable Nearest nearest;
 	private static List<Cell> cachedCells = List.of();
 	private static final Map<BlockState, Ghost> GHOSTS = new HashMap<>();
 	private static final QuadInstance QUAD = new QuadInstance();
@@ -96,12 +100,18 @@ public final class HologramRenderer {
 		});
 	}
 
+	/** Among the visible layers, within the draw radius; null when there is none or nothing was drawn yet. */
+	public static @Nullable Nearest nearest() {
+		return nearest;
+	}
+
 	private static void tick(Minecraft mc) {
 		DiffIndex index = HologramState.index();
 		if (index == null) {
 			// the key holds the index, and so the whole schematic: let go, or a cleared build stays in memory
 			cachedKey = null;
 			cachedCells = List.of();
+			nearest = null;
 			return;
 		}
 		if (mc.level == null) {
@@ -162,7 +172,7 @@ public final class HologramRenderer {
 	private static void submit(LevelSubmitContext ctx) {
 		Placement placement = HologramState.placement();
 		HologramState.Mode mode = HologramState.mode();
-		if (placement == null || mode == HologramState.Mode.NONE) {
+		if (placement == null || mode == HologramState.Mode.NONE || HologramState.hidden()) {
 			return;
 		}
 		Vec3 cam = ctx.levelState().cameraRenderState.pos;
@@ -231,7 +241,11 @@ public final class HologramRenderer {
 			}
 			List<Cell> out = new ArrayList<>();
 			List<Cell> ghostable = new ArrayList<>();
+			nearest = null;
 			index.forEachVisible(camera, RADIUS, layer, upTo, CELL_CAP, (world, target, status) -> {
+				if (nearest == null || world.distSqr(camera) < nearest.pos().distSqr(camera)) {
+					nearest = new Nearest(world, target);
+				}
 				if (status == Matcher.Status.WRONG) {
 					out.add(new Cell(world, WRONG_OUTLINE, WRONG_FILL, null));
 				} else if (target.getRenderShape() == RenderShape.MODEL && !ghost(target).parts().isEmpty()) {

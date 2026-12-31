@@ -99,7 +99,7 @@ Copying a finished schematic into `<game folder>/schematics/vibe/`.
 _Avoid_: Deploy, install
 
 **Library**:
-The mod's list of `.schem` files under the game folder's `schematics/` folder, opened with `K`.
+The mod's list of `.schem` files under the game folder's `schematics/` folder, opened with `J`.
 _Avoid_: Browser, gallery
 
 ## Mod
@@ -115,6 +115,22 @@ _Avoid_: Preview mode
 **Lock**:
 Fixing the hologram's position so the mod can compare it with the world. Unlocking returns to placing.
 _Avoid_: Confirm, anchor
+
+**Panel**:
+The box at the top left of the screen that shows the hologram's progress, the visible layers and the keys that work right now. It hides with F1, F3 and menus.
+_Avoid_: HUD, overlay
+
+**Cancel**:
+Dropping a hologram that is still being placed. The last locked one comes back.
+_Avoid_: Clear
+
+**Clear**:
+Removing a locked hologram and forgetting where it was. Hiding only stops drawing it.
+_Avoid_: Delete (that is the file)
+
+**Pin**:
+A material chosen in the materials screen to stay on the panel, with how many are left and carried. At most 5.
+_Avoid_: Favourite, bookmark
 
 **Diff status**:
 The result of comparing one schematic block with the world: `CORRECT`, `MISSING`, `WRONG` or `IGNORED` (air in the schematic).

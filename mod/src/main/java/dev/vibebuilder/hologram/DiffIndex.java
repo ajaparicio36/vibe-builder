@@ -37,6 +37,8 @@ public final class DiffIndex {
 	 * its full cost; split per-cell progress if the materials screen needs it.
 	 */
 	private final int[] remainingByPalette;
+	/** MISSING + WRONG cells per schematic-local y. */
+	private final int[] remainingByLayer;
 	private byte[] status;
 	private int cursor;
 	private boolean built;
@@ -55,6 +57,7 @@ public final class DiffIndex {
 		this.cellCount = s.cells().length;
 		this.neededByPalette = new int[transformed.length];
 		this.remainingByPalette = new int[transformed.length];
+		this.remainingByLayer = new int[s.height()];
 		for (int c : s.cells()) {
 			neededByPalette[c]++;
 		}
@@ -74,6 +77,7 @@ public final class DiffIndex {
 		wrong = 0;
 		correct = 0;
 		Arrays.fill(remainingByPalette, 0);
+		Arrays.fill(remainingByLayer, 0);
 		version++;
 	}
 
@@ -160,6 +164,10 @@ public final class DiffIndex {
 		return missing + wrong + correct;
 	}
 
+	public int height() {
+		return remainingByLayer.length;
+	}
+
 	public int paletteSize() {
 		return transformed.length;
 	}
@@ -172,6 +180,16 @@ public final class DiffIndex {
 	/** Built cells of palette entry {@code p} that are still MISSING or WRONG. */
 	public int remaining(int p) {
 		return remainingByPalette[p];
+	}
+
+	/** True when nothing is MISSING or WRONG in layers {@code from} to {@code to} (inclusive); needs {@link #built()}. */
+	public boolean layersDone(int from, int to) {
+		for (int y = from; y <= to; y++) {
+			if (remainingByLayer[y] > 0) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** The schematic's own palette state (not rotated or mirrored; that never changes the items). */
@@ -295,22 +313,25 @@ public final class DiffIndex {
 	private void set(int idx, Matcher.Status st) {
 		int old = status[idx] - 1;
 		int p = schematic.cells()[idx];
+		int y = idx / (placement.width() * placement.length());
 		if (old >= 0) {
-			count(STATUSES[old], p, -1);
+			count(STATUSES[old], p, y, -1);
 		}
-		count(st, p, 1);
+		count(st, p, y, 1);
 		status[idx] = (byte) (st.ordinal() + 1);
 	}
 
-	private void count(Matcher.Status st, int p, int d) {
+	private void count(Matcher.Status st, int p, int y, int d) {
 		switch (st) {
 			case MISSING -> {
 				missing += d;
 				remainingByPalette[p] += d;
+				remainingByLayer[y] += d;
 			}
 			case WRONG -> {
 				wrong += d;
 				remainingByPalette[p] += d;
+				remainingByLayer[y] += d;
 			}
 			case CORRECT -> correct += d;
 			case IGNORED -> { }

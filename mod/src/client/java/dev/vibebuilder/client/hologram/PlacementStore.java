@@ -16,13 +16,18 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.storage.LevelResource;
@@ -30,14 +35,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Remembers locked placements per world and dimension in {@code <configDir>/vibebuilder/placements.json}:
- * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer, upTo}}}}}}.
+ * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer, upTo, pins}}}}},
+ * "ui:compact": bool}}. No world key contains a colon except those starting with "server:".
  * CLIENT THREAD ONLY. The file is untrusted input: anything of the wrong shape is ignored.
  */
 public final class PlacementStore {
 	/** A restored placement; the schematic's size comes from the freshly loaded file, not from here. */
-	public record Saved(BlockPos origin, Rotation rotation, Mirror mirror, boolean locked, OptionalInt layer, boolean upTo) {}
+	public record Saved(BlockPos origin, Rotation rotation, Mirror mirror, boolean locked, OptionalInt layer, boolean upTo,
+		List<Item> pins) {}
 
 	private static final long FLUSH_INTERVAL_MS = 1000;
+	private static final String COMPACT = "ui:compact";
 
 	private static @Nullable JsonObject root;
 	private static @Nullable String worldKey;
@@ -102,7 +110,16 @@ public final class PlacementStore {
 			OptionalInt layer = e.get("layer") instanceof JsonPrimitive p && p.isNumber()
 				? OptionalInt.of(p.getAsInt()) : OptionalInt.empty();
 			boolean upTo = e.get("upTo") instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
-			return new Saved(origin, rotation, mirror, locked, layer, upTo);
+			List<Item> pins = new ArrayList<>();
+			if (e.get("pins") instanceof JsonArray ids) {
+				for (JsonElement id : ids) {
+					Identifier key = id instanceof JsonPrimitive p ? Identifier.tryParse(p.getAsString()) : null;
+					if (key != null) {
+						BuiltInRegistries.ITEM.getOptional(key).ifPresent(pins::add);
+					}
+				}
+			}
+			return new Saved(origin, rotation, mirror, locked, layer, upTo, pins);
 		} catch (RuntimeException ex) {
 			return null;
 		}
@@ -135,6 +152,11 @@ public final class PlacementStore {
 			e.addProperty("layer", HologramState.layer().getAsInt());
 			e.addProperty("upTo", HologramState.upTo());
 		}
+		if (!HologramState.pins().isEmpty()) {
+			JsonArray pins = new JsonArray();
+			HologramState.pins().forEach(item -> pins.add(BuiltInRegistries.ITEM.getKey(item).toString()));
+			e.add("pins", pins);
+		}
 		files.add(rel, e);
 		dirty = true;
 	}
@@ -150,6 +172,16 @@ public final class PlacementStore {
 		if (dim.get("files") instanceof JsonObject files) {
 			files.remove(rel);
 		}
+		dirty = true;
+	}
+
+	/** Whether the on-screen panel is shrunk to one line; the same in every world. */
+	public static boolean compactPanel() {
+		return root().get(COMPACT) instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
+	}
+
+	public static void setCompactPanel(boolean on) {
+		root().addProperty(COMPACT, on);
 		dirty = true;
 	}
 

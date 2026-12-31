@@ -1,18 +1,13 @@
 package dev.vibebuilder.client;
 
-import dev.vibebuilder.client.hologram.PlacementStore;
 import dev.vibebuilder.client.library.LibraryScreen;
-import dev.vibebuilder.hologram.HologramState;
-import dev.vibebuilder.hologram.HologramState.Mode;
-import dev.vibebuilder.hologram.Placement;
-import dev.vibebuilder.library.Schematic;
-import dev.vibebuilder.paste.PasteServer;
+import dev.vibebuilder.client.library.PlacementControls;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
+import org.jspecify.annotations.Nullable;
 
 /** Client-side {@code /vibe} commands: library, paste, undo, clear. */
 final class VibeCommands {
@@ -27,43 +22,23 @@ final class VibeCommands {
 					mc.schedule(() -> mc.gui.setScreen(new LibraryScreen()));
 					return 1;
 				}))
-				.then(ClientCommands.literal("paste").executes(c -> paste(c.getSource())))
-				.then(ClientCommands.literal("undo").executes(c -> undo(c.getSource())))
+				.then(ClientCommands.literal("paste").executes(c -> report(c.getSource(), PasteActions.paste(c.getSource().getClient()))))
+				.then(ClientCommands.literal("undo").executes(c -> report(c.getSource(), PasteActions.undo(c.getSource().getClient()))))
 				.then(ClientCommands.literal("clear").executes(c -> clear(c.getSource())))));
 	}
 
-	private static int paste(FabricClientCommandSource source) {
-		MinecraftServer server = source.getClient().getSingleplayerServer();
-		if (server == null) {
-			return fail(source, "vibebuilder.paste.needs_local_world");
+	/** @param error translation key of what went wrong, or null */
+	private static int report(FabricClientCommandSource source, @Nullable String error) {
+		if (error == null) {
+			return 1;
 		}
-		Schematic schematic = HologramState.schematic();
-		Placement placement = HologramState.placement();
-		if (HologramState.mode() != Mode.LOCKED || schematic == null || placement == null) {
-			return fail(source, "vibebuilder.paste.no_hologram");
-		}
-		PasteServer.requestPaste(server, source.getPlayer().getUUID(), schematic, placement);
-		return 1;
-	}
-
-	private static int undo(FabricClientCommandSource source) {
-		MinecraftServer server = source.getClient().getSingleplayerServer();
-		if (server == null) {
-			return fail(source, "vibebuilder.paste.needs_local_world");
-		}
-		PasteServer.requestUndo(server, source.getPlayer().getUUID());
-		return 1;
+		source.sendError(Component.translatable(error));
+		return 0;
 	}
 
 	private static int clear(FabricClientCommandSource source) {
-		HologramState.clear();
-		PlacementStore.forgetActive();
+		PlacementControls.clear();
 		source.sendFeedback(Component.translatable("vibebuilder.hologram.cleared"));
 		return 1;
-	}
-
-	private static int fail(FabricClientCommandSource source, String key) {
-		source.sendError(Component.translatable(key));
-		return 0;
 	}
 }
