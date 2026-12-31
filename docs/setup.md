@@ -138,7 +138,17 @@ The mod only reads `.schem` files. It has no AI and no network code.
 
 ### Open a schematic
 
-Press `J` in game, or run `/vibe library`. The library lists every `.schem` under `<game folder>/schematics/`, newest first. Click one to load it. The hologram starts in placing mode and follows your crosshair.
+Press `J` in game, or run `/vibe library`. The library lists every `.schem` under `<game folder>/schematics/`, newest first. Click one to see it in 3D:
+
+- Drag to turn it, right-drag to move it, scroll to zoom. A double click on the picture starts over.
+- The slider shows the build up to a layer, to look inside.
+- The grid shows the size, and the arrow points out of the front (the south side).
+- Below it are the size, the block count and the most used materials.
+- Very big builds show as a simplified view: one block stands for 2 x 2 x 2 or more.
+
+Type to search, and use the button next to the search box to sort. "new" marks files added since you last opened the library. **Rename** keeps the file's saved position. **Delete** removes the file for good, after asking.
+
+Press **Place**, `Enter`, or double click the file to place it. The hologram starts in placing mode and follows your crosshair.
 
 When a new file lands in `schematics/vibe/` while you are in a world, a toast appears. Press `Y` to use it.
 

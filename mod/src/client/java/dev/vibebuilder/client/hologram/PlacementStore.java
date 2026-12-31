@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Remembers locked placements per world and dimension in {@code <configDir>/vibebuilder/placements.json}:
  * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer, upTo, pins}}}}},
- * "ui:compact": bool}}. No world key contains a colon except those starting with "server:".
+ * "ui:compact": bool, "ui:librarySeen": millis}}. No world key contains a colon except those starting with "server:".
  * CLIENT THREAD ONLY. The file is untrusted input: anything of the wrong shape is ignored.
  */
 public final class PlacementStore {
@@ -46,6 +46,7 @@ public final class PlacementStore {
 
 	private static final long FLUSH_INTERVAL_MS = 1000;
 	private static final String COMPACT = "ui:compact";
+	private static final String LIBRARY_SEEN = "ui:librarySeen";
 
 	private static @Nullable JsonObject root;
 	private static @Nullable String worldKey;
@@ -182,6 +183,40 @@ public final class PlacementStore {
 
 	public static void setCompactPanel(boolean on) {
 		root().addProperty(COMPACT, on);
+		dirty = true;
+	}
+
+	/** Marks the library as looked at now, and returns when it was before (epoch millis); 0 the first time. */
+	public static long touchLibrarySeen() {
+		long before = 0;
+		try {
+			before = root().get(LIBRARY_SEEN) instanceof JsonPrimitive p && p.isNumber() ? p.getAsLong() : 0;
+		} catch (NumberFormatException e) {
+			// not a time: as if never opened
+		}
+		root().addProperty(LIBRARY_SEEN, System.currentTimeMillis());
+		dirty = true;
+		return before;
+	}
+
+	/** Moves a file's placements to its new name, in every world. */
+	public static void renamed(String from, String to) {
+		for (String world : root().keySet()) {
+			if (!(root().get(world) instanceof JsonObject dims)) {
+				continue;
+			}
+			for (String id : dims.keySet()) {
+				if (!(dims.get(id) instanceof JsonObject dim)) {
+					continue;
+				}
+				if (dim.get("active") instanceof JsonPrimitive p && p.isString() && p.getAsString().equals(from)) {
+					dim.addProperty("active", to);
+				}
+				if (dim.get("files") instanceof JsonObject files && files.has(from)) {
+					files.add(to, files.remove(from));
+				}
+			}
+		}
 		dirty = true;
 	}
 

@@ -207,7 +207,7 @@ public final class PlacementControls {
 		if (file == null) {
 			mc.gui.hud.setOverlayMessage(Component.translatable("vibebuilder.watch.none"), false);
 		} else {
-			Library.activate(file, null);
+			Library.activate(file);
 		}
 	}
 

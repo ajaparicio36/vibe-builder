@@ -8,23 +8,18 @@ import dev.vibebuilder.hologram.Matcher;
 import dev.vibebuilder.hologram.Placement;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -61,9 +56,6 @@ public final class HologramRenderer {
 	/** One drawable cell; {@code fill} 0 means no fill, {@code ghost} non-null draws the target model see-through instead of an outline. */
 	private record Cell(BlockPos pos, int outline, int fill, @Nullable BlockState ghost) {}
 
-	/** Model parts and per-tint-index colours of one block state, as the ghost pass draws it. */
-	private record Ghost(List<BlockStateModelPart> parts, int[] tints) {}
-
 	/** Everything the cached cell list depends on. */
 	private record Key(DiffIndex index, int version, BlockPos camera, boolean reveal, OptionalInt layer, boolean upTo) {}
 
@@ -73,8 +65,6 @@ public final class HologramRenderer {
 	private static @Nullable Key cachedKey;
 	private static @Nullable Nearest nearest;
 	private static List<Cell> cachedCells = List.of();
-	private static final Map<BlockState, Ghost> GHOSTS = new HashMap<>();
-	private static final QuadInstance QUAD = new QuadInstance();
 
 	private HologramRenderer() {}
 
@@ -214,7 +204,7 @@ public final class HologramRenderer {
 						(float) (c.pos().getZ() - cam.z) + 0.5f);
 					p.scale(GHOST_SCALE, GHOST_SCALE, GHOST_SCALE);
 					p.translate(-0.5f, -0.5f, -0.5f);
-					ghostQuads(buf, p, ghost(state));
+					ghostQuads(buf, p, BlockModels.get(state));
 				}
 			});
 		}
@@ -237,7 +227,7 @@ public final class HologramRenderer {
 		Key key = new Key(index, index.version(), camera, reveal, layer, upTo);
 		if (!key.equals(cachedKey)) {
 			if (cachedKey == null || cachedKey.index() != index) {
-				GHOSTS.clear();
+				BlockModels.clearCache();
 			}
 			List<Cell> out = new ArrayList<>();
 			List<Cell> ghostable = new ArrayList<>();
@@ -248,7 +238,7 @@ public final class HologramRenderer {
 				}
 				if (status == Matcher.Status.WRONG) {
 					out.add(new Cell(world, WRONG_OUTLINE, WRONG_FILL, null));
-				} else if (target.getRenderShape() == RenderShape.MODEL && !ghost(target).parts().isEmpty()) {
+				} else if (target.getRenderShape() == RenderShape.MODEL && !BlockModels.get(target).parts().isEmpty()) {
 					ghostable.add(new Cell(world, MISSING_OUTLINE, 0, target));
 				} else {
 					out.add(new Cell(world, MISSING_OUTLINE, reveal ? mapFill(target) : 0, null));
@@ -265,41 +255,19 @@ public final class HologramRenderer {
 		return cachedCells;
 	}
 
-	/** Model parts and default tint colours of {@code state}, cached; empty parts mean "no model, draw an outline". */
-	private static Ghost ghost(BlockState state) {
-		return GHOSTS.computeIfAbsent(state, s -> {
-			Minecraft mc = Minecraft.getInstance();
-			List<BlockStateModelPart> parts = new ArrayList<>();
-			// fixed seed: random model variants (e.g. rotated stone) are not worth a per-position lookup in a preview
-			mc.getModelManager().getBlockStateModelSet().get(s).collectParts(RandomSource.create(42L), parts);
-			List<BlockTintSource> sources = mc.getBlockColors().getTintSources(s);
-			int[] tints = new int[sources.size()];
-			for (int i = 0; i < tints.length; i++) {
-				tints[i] = 0xFF000000 | sources.get(i).color(s);
-			}
-			return new Ghost(List.copyOf(parts), tints);
-		});
-	}
-
 	/** Every quad of the ghost's model at {@code GHOST_ALPHA}, full bright, tinted like an item of that block. */
-	private static void ghostQuads(VertexConsumer buf, PoseStack.Pose pose, Ghost g) {
+	private static void ghostQuads(VertexConsumer buf, PoseStack.Pose pose, BlockModels.Model g) {
 		int base = ARGB.color(GHOST_ALPHA, 0xFFFFFF);
 		for (BlockStateModelPart part : g.parts()) {
 			for (Direction face : FACES) {
 				for (BakedQuad quad : part.getQuads(face)) {
-					ghostQuad(buf, pose, quad, base, g.tints());
+					BlockModels.quad(buf, pose, quad, base, g.tints());
 				}
 			}
 			for (BakedQuad quad : part.getQuads(null)) {
-				ghostQuad(buf, pose, quad, base, g.tints());
+				BlockModels.quad(buf, pose, quad, base, g.tints());
 			}
 		}
-	}
-
-	private static void ghostQuad(VertexConsumer buf, PoseStack.Pose pose, BakedQuad quad, int base, int[] tints) {
-		int tint = quad.materialInfo().tintIndex();
-		QUAD.setColor(tint >= 0 && tint < tints.length ? ARGB.multiply(base, tints[tint]) : base);
-		buf.putBakedQuad(pose, quad, QUAD);
 	}
 
 	private static int mapFill(BlockState target) {

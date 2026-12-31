@@ -6,6 +6,7 @@ import dev.vibebuilder.client.hud.HudPanel;
 import dev.vibebuilder.client.library.FolderWatcher;
 import dev.vibebuilder.client.library.Library;
 import dev.vibebuilder.client.library.PlacementControls;
+import dev.vibebuilder.client.library.PreviewRenderer;
 import dev.vibebuilder.client.library.SchematicLoads;
 import dev.vibebuilder.client.materials.Materials;
 import dev.vibebuilder.hologram.HologramState;
@@ -32,6 +33,7 @@ public class VibeBuilderClient implements ClientModInitializer {
 		HologramRenderer.register();
 		Materials.register();
 		HudPanel.register();
+		PreviewRenderer.register();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> PlacementStore.flush());
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			onLevel(mc, mc.level);
