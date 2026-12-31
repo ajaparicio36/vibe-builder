@@ -4,10 +4,10 @@ import dev.vibebuilder.client.hologram.HologramRenderer;
 import dev.vibebuilder.client.hologram.PlacementStore;
 import dev.vibebuilder.client.library.PlacementControls;
 import dev.vibebuilder.client.materials.Materials;
-import dev.vibebuilder.hologram.Compass;
 import dev.vibebuilder.hologram.DiffIndex;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.HologramState.Mode;
+import dev.vibebuilder.hologram.Matcher;
 import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.library.Schematic;
 import dev.vibebuilder.materials.MaterialsModel;
@@ -26,7 +26,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /** The panel at the top left: what the hologram is doing and which keys work right now. Hides with F1, F3 and menus. */
@@ -109,19 +108,22 @@ public final class HudPanel {
 				progress(out, d);
 			}
 			out.add(text(PlacementControls.layersText(), GREY));
-			Component next = next(player);
-			if (next != null) {
-				out.add(text(next, WHITE));
+			if (d != null && !HologramState.hidden()) {
+				out.add(looking(font));
 			}
 			if (d != null && !HologramState.pins().isEmpty()) {
 				out.addAll(pins(player, d));
 			}
 			out.add(key(Component.translatable("vibebuilder.panel.scroll", PlacementControls.SHAVE_LAYERS.getTranslatedKeyMessage()), "layers"));
 			out.add(key(Materials.OPEN.getTranslatedKeyMessage(), "materials"));
+			out.add(new Line.Text(PlacementControls.AUTO_PICK.getTranslatedKeyMessage(), PlacementControls.autoPickText(),
+				PlacementStore.autoPick() ? GREEN : GREY, 0));
 			out.add(key(PlacementControls.LOCK.getTranslatedKeyMessage(), "unlock"));
 			out.add(new Line.Text(Component.translatable("vibebuilder.panel.hold", PlacementControls.CLEAR.getTranslatedKeyMessage()),
 				Component.translatable("vibebuilder.panel.clear"), GREY, PlacementControls.clearProgress()));
 		}
+		out.add(new Line.Text(Component.translatable("vibebuilder.panel.scroll", PlacementControls.OPACITY.getTranslatedKeyMessage()),
+			PlacementControls.opacityText(), GREY, 0));
 		out.add(key(PlacementControls.HIDE.getTranslatedKeyMessage(), HologramState.hidden() ? "show" : "hide"));
 		out.add(key(PlacementControls.COMPACT.getTranslatedKeyMessage(), "less"));
 		return out;
@@ -154,17 +156,16 @@ public final class HudPanel {
 		out.add(new Line.Bar(d.total() == 0 ? 1 : (float) d.correct() / d.total()));
 	}
 
-	/** "Oak Planks, 12 blocks" with an arrow, for the closest block still to place or fix. */
-	private static @Nullable Component next(Player player) {
-		HologramRenderer.Nearest n = HologramRenderer.nearest();
-		if (n == null || HologramState.hidden()) {
-			return null;
+	/** The hologram block in view with its icon. Always there, so the lines below do not jump as you look around. */
+	private static Line looking(Font font) {
+		DiffIndex.Target t = HologramRenderer.lookedAt();
+		if (t == null) {
+			return new Line.Material(ItemStack.EMPTY, Component.translatable("vibebuilder.panel.look"), GREY);
 		}
-		Vec3 to = Vec3.atCenterOf(n.pos()).subtract(player.getEyePosition());
-		String arrow = Math.hypot(to.x, to.z) < 1.5
-			? Component.translatable(to.y > 0 ? "vibebuilder.panel.above" : "vibebuilder.panel.below").getString()
-			: String.valueOf(Compass.arrow(player.getYRot(), to.x, to.z));
-		return Component.translatable("vibebuilder.panel.next", arrow, n.target().getBlock().getName(), (int) Math.round(to.length()));
+		String name = fit(font, t.state().getBlock().getName().getString());
+		boolean wrong = t.status() == Matcher.Status.WRONG;
+		return new Line.Material(new ItemStack(t.state().getBlock().asItem()),
+			wrong ? Component.translatable("vibebuilder.panel.should_be", name) : Component.literal(name), wrong ? RED : WHITE);
 	}
 
 	/** Refreshed a few times a second: counting the inventory every frame is wasted work. */

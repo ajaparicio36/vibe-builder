@@ -4,7 +4,7 @@ A client-side Fabric mod for Minecraft Java 26.4. It loads Sponge `.schem` files
 
 - a hologram you can move, rotate, mirror and lock: missing blocks show as see-through copies of the right block, wrong blocks show red
 - a library that shows each schematic in 3D before you place it
-- a panel at the top left with progress, the nearest block to place and the keys that work right now
+- a panel at the top left with progress, the hologram block you look at and the keys that work right now
 - a materials screen that shows what is still missing
 - a creative-mode paste with one level of undo
 
@@ -51,6 +51,8 @@ Keys are in the "Vibe Builder" group in Controls and work while no screen is ope
 | `Delete` | Cancel placing. Hold it to clear a locked hologram |
 | `H` | Hide or show the hologram |
 | `N` | Shrink or expand the panel |
+| `` ` `` (hold) + scroll | Make the hologram more or less see-through |
+| `F7` | Turn auto-switch on or off: select the hologram's block on your hotbar |
 | `V` (hold) | Show the block that belongs where you look |
 | `B` | Open the materials screen |
 

@@ -41,11 +41,15 @@ public final class PlacementControls {
 	public static final KeyMapping CLEAR = key("clear", InputConstants.KEY_DELETE);
 	public static final KeyMapping HIDE = key("hide", InputConstants.KEY_H);
 	public static final KeyMapping COMPACT = key("compact", InputConstants.KEY_N);
+	public static final KeyMapping OPACITY = key("opacity", InputConstants.KEY_GRAVE);
+	public static final KeyMapping AUTO_PICK = key("auto_pick", InputConstants.KEY_F7);
 	public static final KeyMapping ALIGN = key("align", InputConstants.KEY_U);
 	public static final KeyMapping FOLLOW = key("follow", InputConstants.KEY_BACKSPACE);
 	/** Forward, left, back, right. */
 	public static final List<KeyMapping> NUDGES = List.of(NUDGE_FORWARD, NUDGE_LEFT, NUDGE_BACK, NUDGE_RIGHT);
 
+	/** Percent per scroll notch. */
+	private static final int OPACITY_STEP = 5;
 	private static final int CLEAR_TICKS = 20;
 	/** Blocks per nudge with the shave key held. */
 	public static final int BIG_NUDGE = 10;
@@ -92,6 +96,10 @@ public final class PlacementControls {
 		}
 		while (COMPACT.consumeClick()) {
 			PlacementStore.setCompactPanel(!PlacementStore.compactPanel());
+		}
+		while (AUTO_PICK.consumeClick()) {
+			PlacementStore.setAutoPick(!PlacementStore.autoPick());
+			mc.gui.hud.setOverlayMessage(autoPickText(), false);
 		}
 		while (LOCK.consumeClick()) {
 			toggleLock();
@@ -149,10 +157,18 @@ public final class PlacementControls {
 		HologramState.tickPreview(mc.player.position());
 	}
 
-	/** Scroll with the shave key held: layers when locked, height when placing. True when used, so the hotbar must not move. */
+	/** Scroll with the opacity key held, or with the shave key: layers when locked, height when placing. True when used, so the hotbar must not move. */
 	public static boolean onScroll(int wheelY) {
 		Schematic s = HologramState.schematic();
-		if (wheelY == 0 || s == null || HologramState.mode() == Mode.NONE || !SHAVE_LAYERS.isDown()) {
+		if (wheelY == 0 || s == null || HologramState.mode() == Mode.NONE) {
+			return false;
+		}
+		if (OPACITY.isDown()) {
+			PlacementStore.setOpacity(PlacementStore.opacity() + Integer.signum(wheelY) * OPACITY_STEP);
+			Minecraft.getInstance().gui.hud.setOverlayMessage(opacityText(), false);
+			return true;
+		}
+		if (!SHAVE_LAYERS.isDown()) {
 			return false;
 		}
 		if (HologramState.mode() == Mode.PLACING) {
@@ -163,6 +179,14 @@ public final class PlacementControls {
 		PlacementStore.remember();
 		Minecraft.getInstance().gui.hud.setOverlayMessage(layersText(), false);
 		return true;
+	}
+
+	public static Component autoPickText() {
+		return Component.translatable(PlacementStore.autoPick() ? "vibebuilder.auto_pick.on" : "vibebuilder.auto_pick.off");
+	}
+
+	public static Component opacityText() {
+		return Component.translatable("vibebuilder.opacity", PlacementStore.opacity());
 	}
 
 	/** "Layers 1 to 5 of 20", "Layer 5 of 20" or "All 20 layers". */

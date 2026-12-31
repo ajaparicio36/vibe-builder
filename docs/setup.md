@@ -173,6 +173,8 @@ All keys are in the "Vibe Builder" group in Controls, so you can rebind them. Th
 | `Delete` | While placing: cancel, and bring back your last locked hologram. When locked: hold for 1 second to clear it |
 | `H` | Hide or show the hologram |
 | `N` | Shrink the panel to one line, or expand it |
+| `` ` `` (hold) + scroll | Make the hologram's blocks more or less see-through, from 10% to 100% |
+| `F7` | Turn auto-switch on or off: your hotbar goes to the block that belongs where you are about to place |
 | `V` (hold) | Show the name of the block that belongs at the spot you look at |
 | `B` | Open or close the materials screen |
 
@@ -188,7 +190,9 @@ Lock the hologram with `Enter`. The mod then compares the world with the schemat
 
 To build from the ground up, hold `Left Alt` and scroll down until only the first layer is left. When you place the last block of a layer, the next one shows by itself. `/vibe paste` still pastes the whole build.
 
-The panel names the nearest block still to place or fix, with an arrow and the distance.
+The panel names the hologram block you look at, if it is not placed yet. When the wrong block is there, it says what it should be.
+
+With auto-switch on (`F7`), aiming at a spot within reach selects the right block if it is on your hotbar. You still place it yourself. Each spot switches once, so you can pick another slot by hand, and it never switches while you mine or eat.
 
 The mod remembers each locked schematic's position, rotation, mirror, layers and pins, per world or server. The one you used last comes back when you log in again. A hologram you never locked is not saved.
 

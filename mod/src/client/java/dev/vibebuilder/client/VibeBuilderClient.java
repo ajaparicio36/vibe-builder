@@ -1,5 +1,6 @@
 package dev.vibebuilder.client;
 
+import dev.vibebuilder.client.hologram.AutoPick;
 import dev.vibebuilder.client.hologram.HologramRenderer;
 import dev.vibebuilder.client.hologram.PlacementStore;
 import dev.vibebuilder.client.hud.HudPanel;
@@ -39,6 +40,7 @@ public class VibeBuilderClient implements ClientModInitializer {
 			onLevel(mc, mc.level);
 			PlacementStore.tick();
 			PlacementControls.tick(mc);
+			AutoPick.tick(mc);
 		});
 	}
 

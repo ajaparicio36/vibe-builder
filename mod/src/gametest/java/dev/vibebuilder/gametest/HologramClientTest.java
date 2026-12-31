@@ -1,10 +1,13 @@
 package dev.vibebuilder.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.vibebuilder.client.hologram.HologramRenderer;
+import dev.vibebuilder.client.hologram.PlacementStore;
 import dev.vibebuilder.client.library.Library;
 import dev.vibebuilder.client.materials.MaterialsScreen;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.HologramState.Mode;
+import dev.vibebuilder.hologram.Matcher;
 import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.hologram.Placement.Align;
 import java.io.IOException;
@@ -17,6 +20,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /** Drives the hologram with real key presses and scrolling. Screenshots land in build/run/clientGameTest/screenshots. */
 public final class HologramClientTest implements FabricClientGameTest {
@@ -38,6 +43,9 @@ public final class HologramClientTest implements FabricClientGameTest {
 			save = world.getWorldSave();
 			placing(ctx, cabin);
 			layers(ctx, world);
+			look(ctx);
+			opacity(ctx);
+			autoPick(ctx, world);
 			panel(ctx);
 			materials(ctx);
 			cancelAndHide(ctx, other);
@@ -134,6 +142,97 @@ public final class HologramClientTest implements FabricClientGameTest {
 		ctx.getInput().releaseKey(InputConstants.KEY_LALT);
 		ctx.waitTicks(3);
 		check(ctx, "scrolling up brings layers back", HologramState.layer().equals(OptionalInt.of(3)));
+	}
+
+	private static void look(ClientGameTestContext ctx) {
+		BlockPos a = HologramState.placement().origin(); // its corner is dirt now
+		ctx.getInput().lookAt(a.above());
+		ctx.waitTicks(3);
+		check(ctx, "names what a wrong block should be", HologramRenderer.lookedAt() != null
+			&& HologramRenderer.lookedAt().status() == Matcher.Status.WRONG && HologramRenderer.lookedAt().state().is(Blocks.OAK_LOG));
+		ctx.takeScreenshot("look-wrong");
+		ctx.getInput().lookAt(a.offset(1, 1, 0));
+		ctx.waitTicks(3);
+		check(ctx, "names a missing block", HologramRenderer.lookedAt() != null
+			&& HologramRenderer.lookedAt().status() == Matcher.Status.MISSING && HologramRenderer.lookedAt().pos().equals(a.offset(1, 1, 0)));
+		ctx.takeScreenshot("look-missing");
+		ctx.getInput().lookAt(0, 60);
+		ctx.waitTicks(3);
+		check(ctx, "nothing at your feet", HologramRenderer.lookedAt() == null);
+		ctx.getInput().lookAt(0, 20);
+	}
+
+	private static void opacity(ClientGameTestContext ctx) {
+		int slot = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+		ctx.getInput().holdKey(InputConstants.KEY_GRAVE);
+		for (int i = 0; i < 20; i++) {
+			ctx.getInput().scroll(1);
+			ctx.waitTick();
+		}
+		check(ctx, "scrolling up makes it solid", PlacementStore.opacity() == 100);
+		ctx.waitTicks(3);
+		ctx.takeScreenshot("opacity-100");
+		for (int i = 0; i < 17; i++) {
+			ctx.getInput().scroll(-1);
+			ctx.waitTick();
+		}
+		ctx.waitTicks(3);
+		ctx.takeScreenshot("opacity-15");
+		ctx.getInput().releaseKey(InputConstants.KEY_GRAVE);
+		check(ctx, "scrolling down makes it faint", PlacementStore.opacity() == 15);
+		check(ctx, "layers and hotbar stay", HologramState.layer().equals(OptionalInt.of(3))
+			&& ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot()) == slot);
+		ctx.runOnClient(mc -> PlacementStore.setOpacity(45));
+	}
+
+	private static int slot(ClientGameTestContext ctx) {
+		return ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+	}
+
+	/** Looks at an exact point; the test input itself only aims at the middle of a block. */
+	private static void aim(ClientGameTestContext ctx, Vec3 at) {
+		Vec3 to = at.subtract(ctx.computeOnClient(mc -> mc.player.getEyePosition()));
+		ctx.getInput().lookAt((float) Math.toDegrees(Math.atan2(-to.x, to.z)), (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))));
+	}
+
+	private static void autoPick(ClientGameTestContext ctx, TestSingleplayerContext world) {
+		BlockPos a = HologramState.placement().origin(); // layer 1: a log on this corner (dirt for now), planks beside it
+		world.getServer().runCommand("setblock %d %d %d minecraft:air".formatted(a.getX(), a.getY() + 1, a.getZ()));
+		world.getServer().runCommand("item replace entity @a hotbar.4 with minecraft:oak_log 8");
+		world.getServer().runCommand("item replace entity @a hotbar.6 with minecraft:oak_planks 8");
+		world.getServer().runCommand("tp @a %d.5 %d %d.5 0 20".formatted(a.getX(), a.getY(), a.getZ() - 3));
+		ctx.waitTicks(10);
+		int start = slot(ctx);
+		Vec3 log = new Vec3(a.getX() + 0.5, a.getY() + 1, a.getZ() + 0.3); // on top of the floor
+		Vec3 planks = log.add(1, 0, 0);
+		aim(ctx, log);
+		ctx.waitTicks(5);
+		check(ctx, "off at first", slot(ctx) == start);
+		ctx.getInput().pressKey(InputConstants.KEY_F7);
+		ctx.waitTicks(3);
+		check(ctx, "switches to the log", slot(ctx) == 4);
+		aim(ctx, planks);
+		ctx.waitTicks(3);
+		check(ctx, "switches to the planks", slot(ctx) == 6);
+		ctx.takeScreenshot("auto-pick");
+		ctx.getInput().pressKey(InputConstants.KEY_1);
+		ctx.waitTicks(5);
+		check(ctx, "a slot chosen by hand sticks", slot(ctx) == 0);
+		ctx.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		aim(ctx, log);
+		ctx.waitTicks(3);
+		check(ctx, "not while mining", slot(ctx) == 0);
+		ctx.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		ctx.waitTicks(3);
+		check(ctx, "after mining", slot(ctx) == 4);
+		ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		ctx.waitFor(mc -> HologramState.index().wrong() == 0 && HologramState.index().correct() == 50);
+		ctx.getInput().pressKey(InputConstants.KEY_F7);
+		// back to how the rest of the test expects it
+		world.getServer().runCommand("setblock %d %d %d minecraft:dirt".formatted(a.getX(), a.getY() + 1, a.getZ()));
+		world.getServer().runCommand("clear @a");
+		world.getServer().runCommand("tp @a 0.5 %d 0.5 0 20".formatted(a.getY()));
+		ctx.waitTicks(10);
 	}
 
 	private static void panel(ClientGameTestContext ctx) {
