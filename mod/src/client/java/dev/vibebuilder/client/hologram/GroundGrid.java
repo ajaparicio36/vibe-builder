@@ -8,6 +8,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  * schematic-local coordinates; the front is the south side (+z), as in Claude's "front" render.
  */
 public final class GroundGrid {
+	public static final int COLOR = 0x80AAB4C8;
+	public static final int ARROW = 0xFFFAC775;
 	private static final int MAX_SQUARES = 16;
 
 	private GroundGrid() {}

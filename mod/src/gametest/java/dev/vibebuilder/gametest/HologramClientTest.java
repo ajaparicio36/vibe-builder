@@ -6,6 +6,7 @@ import dev.vibebuilder.client.materials.MaterialsScreen;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.HologramState.Mode;
 import dev.vibebuilder.hologram.Placement;
+import dev.vibebuilder.hologram.Placement.Align;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.OptionalInt;
@@ -15,6 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 /** Drives the hologram with real key presses and scrolling. Screenshots land in build/run/clientGameTest/screenshots. */
 public final class HologramClientTest implements FabricClientGameTest {
@@ -57,19 +59,53 @@ public final class HologramClientTest implements FabricClientGameTest {
 		ctx.waitFor(mc -> HologramState.mode() == Mode.PLACING);
 		check(ctx, "no blocks right away", HologramState.index() == null);
 		ctx.takeScreenshot("placing-box");
+		align(ctx);
 		for (int i = 0; i < 6; i++) {
 			ctx.getInput().pressKey(InputConstants.KEY_UP);
 			ctx.waitTick();
 		}
-		ctx.getInput().pressKey(InputConstants.KEY_Z);
 		ctx.waitTicks(SECOND + 5);
 		check(ctx, "blocks after a second", HologramState.index() != null);
-		check(ctx, "Z turns", HologramState.placement().rotation() != net.minecraft.world.level.block.Rotation.NONE);
 		ctx.takeScreenshot("placing-preview");
 		ctx.getInput().pressKey(InputConstants.KEY_RETURN);
 		ctx.waitFor(mc -> HologramState.mode() == Mode.LOCKED && HologramState.index() != null && HologramState.index().built());
 		ctx.waitTicks(5);
 		ctx.takeScreenshot("locked");
+	}
+
+	private static void align(ClientGameTestContext ctx) {
+		BlockPos aim = HologramState.placement().held(Align.CORNER);
+		ctx.getInput().pressKey(InputConstants.KEY_U);
+		ctx.waitTicks(2);
+		check(ctx, "U holds it by the middle", aim.equals(HologramState.placement().held(Align.MIDDLE)));
+		ctx.getInput().pressKey(InputConstants.KEY_U);
+		ctx.getInput().pressKey(InputConstants.KEY_Z);
+		ctx.waitTicks(2);
+		check(ctx, "Z turns around the held block", HologramState.placement().front() == Direction.WEST
+			&& aim.equals(HologramState.placement().held(Align.FRONT)));
+		ctx.getInput().lookAt(0, 8); // still following: the ground far away is a target too
+		ctx.waitTicks(2);
+		check(ctx, "follows far away", HologramState.placement().held(Align.FRONT).distManhattan(aim) > 5);
+		ctx.waitTicks(SECOND + 5);
+		ctx.takeScreenshot("placing-far");
+		ctx.getInput().lookAt(0, 20);
+		ctx.waitTicks(2);
+		ctx.getInput().pressKey(InputConstants.KEY_BACKSPACE);
+		ctx.getInput().lookAt(0, 30);
+		ctx.waitTicks(2);
+		check(ctx, "Backspace stops it", aim.equals(HologramState.placement().held(Align.FRONT)));
+		ctx.getInput().holdKey(InputConstants.KEY_LALT);
+		ctx.getInput().scroll(1);
+		ctx.waitTick();
+		check(ctx, "Alt + scroll raises it", aim.above().equals(HologramState.placement().held(Align.FRONT)));
+		ctx.getInput().scroll(-1);
+		ctx.getInput().pressKey(InputConstants.KEY_UP);
+		ctx.waitTick();
+		check(ctx, "Alt + arrow is a big step", aim.south(10).equals(HologramState.placement().held(Align.FRONT)));
+		ctx.getInput().pressKey(InputConstants.KEY_DOWN);
+		ctx.getInput().releaseKey(InputConstants.KEY_LALT);
+		ctx.getInput().lookAt(0, 20);
+		ctx.waitTick();
 	}
 
 	private static void layers(ClientGameTestContext ctx, TestSingleplayerContext world) {

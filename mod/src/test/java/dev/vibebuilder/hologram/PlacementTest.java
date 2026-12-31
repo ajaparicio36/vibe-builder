@@ -43,6 +43,37 @@ class PlacementTest {
 	}
 
 	@Test
+	void theHeldBlockGoesWhereYouAimAndStaysThereWhenTurning() {
+		BlockPos aim = new BlockPos(100, 70, 100);
+		for (Rotation r : Rotation.values()) {
+			for (Mirror m : Mirror.values()) {
+				for (Placement.Align align : Placement.Align.values()) {
+					Placement p = at(r, m).heldAt(aim, align);
+					assertEquals(aim, p.held(align));
+					assertTrue(p.worldBox().isInside(aim));
+					assertEquals(aim, p.rotatedClockwise().heldAt(aim, align).held(align));
+				}
+			}
+		}
+		assertEquals(aim, at(Rotation.NONE, Mirror.NONE).heldAt(aim, Placement.Align.CORNER).origin());
+		assertEquals(aim.offset(-1, 0, -2), at(Rotation.NONE, Mirror.NONE).heldAt(aim, Placement.Align.MIDDLE).origin());
+	}
+
+	@Test
+	void theFrontIsTheSideTheArrowLeaves() {
+		assertEquals(Direction.SOUTH, at(Rotation.NONE, Mirror.NONE).front());
+		assertEquals(Direction.WEST, at(Rotation.CLOCKWISE_90, Mirror.NONE).front());
+		assertEquals(Direction.NORTH, at(Rotation.NONE, Mirror.LEFT_RIGHT).front());
+		for (Rotation r : Rotation.values()) {
+			for (Mirror m : Mirror.values()) {
+				Placement p = at(r, m);
+				BlockPos outside = p.held(Placement.Align.FRONT).relative(p.front());
+				assertTrue(p.toLocal(outside).isEmpty(), r + " " + m); // one step out of the front leaves the box
+			}
+		}
+	}
+
+	@Test
 	void pinnedPositionPerMirror() {
 		assertEquals(ORIGIN.offset(2, 0, L - 1), at(Rotation.NONE, Mirror.LEFT_RIGHT).toWorld(2, 0, 0));
 		assertEquals(ORIGIN.offset(0, 0, 0), at(Rotation.NONE, Mirror.FRONT_BACK).toWorld(2, 0, 0));

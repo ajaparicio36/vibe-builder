@@ -41,12 +41,16 @@ public final class PlacementControls {
 	public static final KeyMapping CLEAR = key("clear", InputConstants.KEY_DELETE);
 	public static final KeyMapping HIDE = key("hide", InputConstants.KEY_H);
 	public static final KeyMapping COMPACT = key("compact", InputConstants.KEY_N);
+	public static final KeyMapping ALIGN = key("align", InputConstants.KEY_U);
+	public static final KeyMapping FOLLOW = key("follow", InputConstants.KEY_BACKSPACE);
 	/** Forward, left, back, right. */
 	public static final List<KeyMapping> NUDGES = List.of(NUDGE_FORWARD, NUDGE_LEFT, NUDGE_BACK, NUDGE_RIGHT);
 
 	private static final int CLEAR_TICKS = 20;
+	/** Blocks per nudge with the shave key held. */
+	public static final int BIG_NUDGE = 10;
 
-	/** True from a fresh activation until the first nudge, rotate, mirror or lock: the origin follows the crosshair. */
+	/** True from a fresh activation until the first nudge, the follow key or a lock: the held block follows the crosshair. */
 	private static boolean follow;
 	private static boolean clearWasDown;
 	/** Ticks the clear key has been held on a locked hologram; -1 while this press does not count. */
@@ -64,6 +68,10 @@ public final class PlacementControls {
 
 	public static void setFollow(boolean on) {
 		follow = on;
+	}
+
+	public static boolean following() {
+		return follow;
 	}
 
 	public static void tick(Minecraft mc) {
@@ -89,10 +97,19 @@ public final class PlacementControls {
 			toggleLock();
 		}
 		while (ROTATE.consumeClick()) {
-			edit(Placement::rotatedClockwise);
+			Placement.Align align = PlacementStore.align();
+			edit(p -> p.rotatedClockwise().heldAt(p.held(align), align));
 		}
 		while (MIRROR.consumeClick()) {
 			edit(Placement::cycledMirror);
+		}
+		while (ALIGN.consumeClick()) {
+			if (HologramState.mode() == Mode.PLACING) {
+				PlacementStore.setAlign(PlacementStore.align().next());
+			}
+		}
+		while (FOLLOW.consumeClick()) {
+			follow = !follow && HologramState.mode() == Mode.PLACING;
 		}
 		Direction forward = mc.player.getDirection();
 		Direction right = forward.getClockWise();
@@ -132,11 +149,15 @@ public final class PlacementControls {
 		HologramState.tickPreview(mc.player.position());
 	}
 
-	/** Scroll with the shave key held on a locked hologram; true when it was used, so the hotbar must not move. */
+	/** Scroll with the shave key held: layers when locked, height when placing. True when used, so the hotbar must not move. */
 	public static boolean onScroll(int wheelY) {
 		Schematic s = HologramState.schematic();
-		if (wheelY == 0 || s == null || HologramState.mode() != Mode.LOCKED || !SHAVE_LAYERS.isDown()) {
+		if (wheelY == 0 || s == null || HologramState.mode() == Mode.NONE || !SHAVE_LAYERS.isDown()) {
 			return false;
+		}
+		if (HologramState.mode() == Mode.PLACING) {
+			nudge(0, Integer.signum(wheelY), 0);
+			return true;
 		}
 		HologramState.shaveLayers(Integer.signum(wheelY));
 		PlacementStore.remember();
@@ -196,9 +217,9 @@ public final class PlacementControls {
 		if (!follow || p == null || HologramState.mode() != Mode.PLACING) {
 			return;
 		}
-		BlockPos origin = Library.crosshairOrigin(mc);
-		if (!origin.equals(p.origin())) {
-			HologramState.setPlacement(p.withOrigin(origin));
+		BlockPos aim = Library.aim(mc);
+		if (aim != null && !aim.equals(p.held(PlacementStore.align()))) {
+			HologramState.setPlacement(p.heldAt(aim, PlacementStore.align()));
 		}
 	}
 
@@ -229,12 +250,16 @@ public final class PlacementControls {
 		if (p == null || HologramState.mode() != Mode.PLACING) {
 			return;
 		}
-		follow = false;
 		HologramState.setPlacement(change.apply(p));
 	}
 
+	/** Fine-tuning by hand: the hologram stops following. */
 	private static void nudge(int dx, int dy, int dz) {
-		edit(p -> p.nudged(dx, dy, dz));
+		int by = SHAVE_LAYERS.isDown() && dy == 0 ? BIG_NUDGE : 1;
+		if (HologramState.mode() == Mode.PLACING) {
+			follow = false;
+		}
+		edit(p -> p.nudged(dx * by, dy, dz * by));
 	}
 
 	private static void setLayer(OptionalInt layer) {

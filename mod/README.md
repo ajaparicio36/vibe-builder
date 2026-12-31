@@ -40,11 +40,13 @@ Keys are in the "Vibe Builder" group in Controls and work while no screen is ope
 |---|---|
 | `J` | Open the schematic library |
 | `Y` | Use the newest new schematic |
-| `Arrow keys`, `Home`, `End` | Nudge the hologram |
+| `Arrow keys`, `Home`, `End` | Nudge the hologram. With `Left Alt`, arrows move it by 10 |
+| `U` | While placing: hold it by its corner, its middle or the middle of its front |
+| `Backspace` | While placing: stop, or follow the crosshair again |
 | `Z` | Rotate clockwise |
 | `M` | Cycle mirror |
 | `Enter` | Lock or unlock |
-| `Left Alt` (hold) + scroll | Shave the locked hologram one layer at a time from the top, or bring layers back |
+| `Left Alt` (hold) + scroll | Shave the locked hologram one layer at a time from the top, or bring layers back. While placing: move it up or down |
 | `Page Up`, `Page Down` | Show one layer higher or lower |
 | `Delete` | Cancel placing. Hold it to clear a locked hologram |
 | `H` | Hide or show the hologram |

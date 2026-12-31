@@ -395,7 +395,7 @@ public final class LibraryScreen extends Screen {
 			g.text(font, Component.translatable("vibebuilder.library.simplified"), x + 5, bottom - 12, GREY);
 		}
 		Component front = Component.translatable("vibebuilder.library.front");
-		g.text(font, front, x + w - 5 - font.width(front), preview.getY() + 5, PreviewRenderer.ARROW);
+		g.text(font, front, x + w - 5 - font.width(front), preview.getY() + 5, GroundGrid.ARROW);
 		int step = gridStep(r);
 		Component square = Component.translatable(step == 1 ? "vibebuilder.library.square_one" : "vibebuilder.library.square", step);
 		g.text(font, square, x + w - 5 - font.width(square), preview.getY() + 15, GREY);

@@ -2,6 +2,7 @@ package dev.vibebuilder.hologram;
 
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,6 +14,38 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * is {@code origin}.
  */
 public record Placement(BlockPos origin, Rotation rotation, Mirror mirror, int width, int height, int length) {
+	/** The block of the build, on its lowest layer, that you hold it by: it goes where you aim and stays put when turning. */
+	public enum Align {
+		/** The north-west corner, as saved in the file. */
+		CORNER,
+		MIDDLE,
+		/** The middle of the front (south) side. */
+		FRONT;
+
+		public Align next() {
+			return values()[(ordinal() + 1) % values().length];
+		}
+	}
+
+	/** Where the block held by {@code align} is in the world. */
+	public BlockPos held(Align align) {
+		return switch (align) {
+			case CORNER -> toWorld(0, 0, 0);
+			case MIDDLE -> toWorld(width / 2, 0, length / 2);
+			case FRONT -> toWorld(width / 2, 0, length - 1);
+		};
+	}
+
+	/** Moved so that the block held by {@code align} is at {@code pos}. */
+	public Placement heldAt(BlockPos pos, Align align) {
+		return withOrigin(origin.offset(pos.subtract(held(align))));
+	}
+
+	/** The way the front (the schematic's south side) looks after mirroring and turning. */
+	public Direction front() {
+		return rotation.rotate(mirror.mirror(Direction.SOUTH));
+	}
+
 	public BlockPos toWorld(int x, int y, int z) {
 		int mx = mirror == Mirror.FRONT_BACK ? width - 1 - x : x;
 		int mz = mirror == Mirror.LEFT_RIGHT ? length - 1 - z : z;

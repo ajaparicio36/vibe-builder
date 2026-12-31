@@ -37,8 +37,6 @@ public final class PreviewRenderer extends PictureInPictureRenderer<PreviewRende
 	private static final float MAX_DEPTH = 900;
 	private static final Direction[] FACES = Direction.values();
 	private static final int WHITE = 0xFFFFFFFF;
-	private static final int GRID = 0x80AAB4C8;
-	static final int ARROW = 0xFFFAC775;
 	/** Just under the build, so the two do not flicker through each other. */
 	private static final float GRID_DROP = 0.05f;
 
@@ -117,9 +115,9 @@ public final class PreviewRenderer extends PictureInPictureRenderer<PreviewRende
 		stack.translate(0, -GRID_DROP * view.gridStep(), 0);
 		float lineWidth = mc.gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
 		collector.submitCustomGeometry(stack, RenderTypes.linesTranslucent(),
-			(pose, buf) -> GroundGrid.lines(buf, pose, c.width(), c.length(), view.gridStep(), GRID, lineWidth));
+			(pose, buf) -> GroundGrid.lines(buf, pose, c.width(), c.length(), view.gridStep(), GroundGrid.COLOR, lineWidth));
 		collector.submitCustomGeometry(stack, RenderTypes.debugQuads(),
-			(pose, buf) -> GroundGrid.arrow(buf, pose, c.width(), c.length(), view.gridStep(), ARROW));
+			(pose, buf) -> GroundGrid.arrow(buf, pose, c.width(), c.length(), view.gridStep(), GroundGrid.ARROW));
 		drawn = view;
 	}
 
