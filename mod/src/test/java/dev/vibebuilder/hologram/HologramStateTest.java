@@ -169,13 +169,4 @@ class HologramStateTest {
 		HologramState.clear();
 		assertTrue(HologramState.pins().isEmpty());
 	}
-
-	@Test
-	void compassPointsRelativeToTheView() {
-		assertEquals('\u2191', Compass.arrow(0, 0, 5)); // facing south, target south
-		assertEquals('\u2192', Compass.arrow(0, -5, 0)); // west is to the right
-		assertEquals('\u2190', Compass.arrow(0, 5, 0));
-		assertEquals('\u2193', Compass.arrow(180, 0, 5)); // facing north, target behind
-		assertEquals('\u2197', Compass.arrow(720 + 45, -5, 0)); // yaw keeps counting past 360
-	}
 }

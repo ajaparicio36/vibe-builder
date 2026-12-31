@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -48,11 +49,8 @@ public final class HologramRenderer {
 	private static final int WRONG_OUTLINE = 0xFFFF3030;
 	private static final int WRONG_FILL = 0x40FF3030;
 	private static final int NO_MAP_COLOR_FILL = 0x60C0C0C0;
-	private static final double REVEAL_REACH = 6.0;
-	private static final double REVEAL_STEP = 0.25;
 	// shortcut: only the nearest GHOST_CAP missing cells get a ghost model, the rest stay outlines; raise it if big builds look patchy
 	private static final int GHOST_CAP = 4096;
-	private static final int GHOST_ALPHA = 0x73;
 	private static final float GHOST_SCALE = 0.98f;
 	private static final Direction[] FACES = Direction.values();
 
@@ -62,11 +60,8 @@ public final class HologramRenderer {
 	/** Everything the cached cell list depends on. */
 	private record Key(DiffIndex index, int version, BlockPos camera, boolean reveal, OptionalInt layer, boolean upTo) {}
 
-	/** The missing or wrong cell closest to the camera, and the block that belongs there. */
-	public record Nearest(BlockPos pos, BlockState target) {}
-
 	private static @Nullable Key cachedKey;
-	private static @Nullable Nearest nearest;
+	private static DiffIndex.@Nullable Target lookedAt;
 	private static List<Cell> cachedCells = List.of();
 
 	private HologramRenderer() {}
@@ -93,9 +88,9 @@ public final class HologramRenderer {
 		});
 	}
 
-	/** Among the visible layers, within the draw radius; null when there is none or nothing was drawn yet. */
-	public static @Nullable Nearest nearest() {
-		return nearest;
+	/** The hologram block the player looks at; null when there is none, or it is already placed. */
+	public static DiffIndex.@Nullable Target lookedAt() {
+		return lookedAt;
 	}
 
 	private static void tick(Minecraft mc) {
@@ -104,7 +99,7 @@ public final class HologramRenderer {
 			// the key holds the index, and so the whole schematic: let go, or a cleared build stays in memory
 			cachedKey = null;
 			cachedCells = List.of();
-			nearest = null;
+			lookedAt = null;
 			return;
 		}
 		if (mc.level == null) {
@@ -113,53 +108,20 @@ public final class HologramRenderer {
 		if (!index.built()) {
 			index.buildStep(mc.level::getBlockState, BUILD_BUDGET);
 		}
-		if (HologramState.reveal()) {
-			tickReveal(mc);
+		lookedAt = mc.player == null || HologramState.hidden() ? null : look(index, mc.player);
+		if (HologramState.reveal() && lookedAt != null) {
+			mc.gui.hud.setOverlayMessage(lookedAt.state().getBlock().getName(), false);
 		}
 	}
 
-	/** Shows the target block name of the first missing/wrong cell along the view ray (up to 6 blocks). */
-	static void tickReveal(Minecraft mc) {
-		DiffIndex index = HologramState.index();
-		Placement placement = HologramState.placement();
-		if (index == null || placement == null || mc.player == null) {
-			return;
+	/** Follows the player's view up to where the world blocks it, as far as the hologram is drawn. */
+	private static DiffIndex.@Nullable Target look(DiffIndex index, Player player) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 end = eye.add(player.getLookAngle().scale(RADIUS));
+		if (player.pick(RADIUS, 1, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+			end = hit.getLocation().add(player.getLookAngle().scale(0.01)); // into the block itself: it may be the wrong one
 		}
-		BoundingBox box = placement.worldBox();
-		Vec3 eye = mc.player.getEyePosition();
-		Vec3 look = mc.player.getLookAngle();
-		double reach = REVEAL_REACH;
-		BlockPos adjacent = null;
-		if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-			reach = Math.min(reach, eye.distanceTo(hit.getLocation()) + 0.01);
-			adjacent = hit.getBlockPos().relative(hit.getDirection());
-		}
-		BlockState target = null;
-		BlockPos prev = null;
-		for (double d = 0; d <= reach && target == null; d += REVEAL_STEP) {
-			BlockPos pos = BlockPos.containing(eye.add(look.scale(d)));
-			if (!pos.equals(prev)) {
-				prev = pos;
-				target = targetAt(index, box, pos);
-			}
-		}
-		if (target == null && adjacent != null) {
-			target = targetAt(index, box, adjacent);
-		}
-		if (target != null) {
-			mc.gui.hud.setOverlayMessage(target.getBlock().getName(), false);
-		}
-	}
-
-	/** The schematic's block at {@code pos} when the index says that cell is MISSING or WRONG, else null. */
-	private static @Nullable BlockState targetAt(DiffIndex index, BoundingBox box, BlockPos pos) {
-		if (!box.isInside(pos)) {
-			return null;
-		}
-		BlockState[] found = new BlockState[1];
-		// radius 0 around the cell itself: forEachVisible is the index's only per-cell read
-		index.forEachVisible(pos, 0, HologramState.layer(), HologramState.upTo(), 1, (world, target, status) -> found[0] = target);
-		return found[0];
+		return index.firstOnLine(eye, end, HologramState.layer(), HologramState.upTo());
 	}
 
 	private static void submit(LevelSubmitContext ctx) {
@@ -198,6 +160,7 @@ public final class HologramRenderer {
 		if (cells.stream().anyMatch(c -> c.ghost() != null)) {
 			ctx.submitNodeCollector().submitCustomGeometry(stack, Sheets.translucentBlockItemSheet(), (pose, buf) -> {
 				PoseStack.Pose p = new PoseStack.Pose();
+				int color = ARGB.color(PlacementStore.opacity() * 255 / 100, 0xFFFFFF);
 				for (Cell c : cells) {
 					BlockState state = c.ghost();
 					if (state == null) {
@@ -208,7 +171,7 @@ public final class HologramRenderer {
 						(float) (c.pos().getZ() - cam.z) + 0.5f);
 					p.scale(GHOST_SCALE, GHOST_SCALE, GHOST_SCALE);
 					p.translate(-0.5f, -0.5f, -0.5f);
-					ghostQuads(buf, p, BlockModels.get(state));
+					ghostQuads(buf, p, BlockModels.get(state), color);
 				}
 			});
 		}
@@ -252,11 +215,7 @@ public final class HologramRenderer {
 			}
 			List<Cell> out = new ArrayList<>();
 			List<Cell> ghostable = new ArrayList<>();
-			nearest = null;
 			index.forEachVisible(camera, RADIUS, layer, upTo, CELL_CAP, (world, target, status) -> {
-				if (nearest == null || world.distSqr(camera) < nearest.pos().distSqr(camera)) {
-					nearest = new Nearest(world, target);
-				}
 				if (status == Matcher.Status.WRONG) {
 					out.add(new Cell(world, WRONG_OUTLINE, WRONG_FILL, null));
 				} else if (target.getRenderShape() == RenderShape.MODEL && !BlockModels.get(target).parts().isEmpty()) {
@@ -276,17 +235,16 @@ public final class HologramRenderer {
 		return cachedCells;
 	}
 
-	/** Every quad of the ghost's model at {@code GHOST_ALPHA}, full bright, tinted like an item of that block. */
-	private static void ghostQuads(VertexConsumer buf, PoseStack.Pose pose, BlockModels.Model g) {
-		int base = ARGB.color(GHOST_ALPHA, 0xFFFFFF);
+	/** Every quad of the ghost's model in see-through white {@code color}, full bright, tinted like an item of that block. */
+	private static void ghostQuads(VertexConsumer buf, PoseStack.Pose pose, BlockModels.Model g, int color) {
 		for (BlockStateModelPart part : g.parts()) {
 			for (Direction face : FACES) {
 				for (BakedQuad quad : part.getQuads(face)) {
-					BlockModels.quad(buf, pose, quad, base, g.tints());
+					BlockModels.quad(buf, pose, quad, color, g.tints());
 				}
 			}
 			for (BakedQuad quad : part.getQuads(null)) {
-				BlockModels.quad(buf, pose, quad, base, g.tints());
+				BlockModels.quad(buf, pose, quad, color, g.tints());
 			}
 		}
 	}

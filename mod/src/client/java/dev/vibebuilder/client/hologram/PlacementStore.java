@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  * Remembers locked placements per world and dimension in {@code <configDir>/vibebuilder/placements.json}:
  * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer, upTo, pins}}}}},
  * "ui:compact": bool, "ui:librarySeen": millis,
- * "ui:align": name}}. No world key contains a colon except those starting with "server:".
+ * "ui:align": name, "ui:opacity": percent, "ui:autoPick": bool}}. No world key contains a colon except those starting with "server:".
  * CLIENT THREAD ONLY. The file is untrusted input: anything of the wrong shape is ignored.
  */
 public final class PlacementStore {
@@ -47,6 +47,10 @@ public final class PlacementStore {
 
 	private static final long FLUSH_INTERVAL_MS = 1000;
 	private static final String COMPACT = "ui:compact";
+	private static final int MIN_OPACITY = 10;
+	private static final int DEFAULT_OPACITY = 45;
+	private static final String AUTO_PICK = "ui:autoPick";
+	private static final String OPACITY = "ui:opacity";
 	private static final String ALIGN = "ui:align";
 	private static final String LIBRARY_SEEN = "ui:librarySeen";
 
@@ -200,6 +204,30 @@ public final class PlacementStore {
 
 	public static void setAlign(Placement.Align align) {
 		root().addProperty(ALIGN, align.name());
+		dirty = true;
+	}
+
+	/** How solid the hologram's blocks look, in percent: 10 to 100, the same in every world. */
+	public static int opacity() {
+		try {
+			return root().get(OPACITY) instanceof JsonPrimitive p && p.isNumber() ? Math.clamp(p.getAsInt(), MIN_OPACITY, 100) : DEFAULT_OPACITY;
+		} catch (NumberFormatException e) {
+			return DEFAULT_OPACITY;
+		}
+	}
+
+	public static void setOpacity(int percent) {
+		root().addProperty(OPACITY, Math.clamp(percent, MIN_OPACITY, 100));
+		dirty = true;
+	}
+
+	/** Whether looking at a hologram block selects it on the hotbar; the same in every world, off at first. */
+	public static boolean autoPick() {
+		return root().get(AUTO_PICK) instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
+	}
+
+	public static void setAutoPick(boolean on) {
+		root().addProperty(AUTO_PICK, on);
 		dirty = true;
 	}
 

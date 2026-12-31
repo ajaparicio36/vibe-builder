@@ -7,6 +7,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
@@ -195,6 +198,36 @@ public final class DiffIndex {
 	/** The schematic's own palette state (not rotated or mirrored; that never changes the items). */
 	public BlockState paletteState(int p) {
 		return schematic.palette()[p];
+	}
+
+	/** A cell still to place or fix, and the block that belongs there. */
+	public record Target(BlockPos pos, BlockState state, Matcher.Status status) {}
+
+	/**
+	 * The first MISSING or WRONG cell on the line from {@code from} to {@code to}, among the visible layers. The block
+	 * {@code from} is in does not count, or standing inside a build would hide the rest of it.
+	 */
+	public @Nullable Target firstOnLine(Vec3 from, Vec3 to, OptionalInt layerY, boolean upTo) {
+		if (status == null) {
+			return null;
+		}
+		BlockPos start = BlockPos.containing(from);
+		return BlockGetter.traverseBlocks(from, to, this, (d, pos) -> pos.equals(start) ? null : d.targetAt(pos, layerY, upTo), d -> null);
+	}
+
+	/** The cell at {@code pos} if it is visible and MISSING or WRONG, else null. */
+	public @Nullable Target targetAt(BlockPos pos, OptionalInt layerY, boolean upTo) {
+		int idx = localIndex(pos.getX(), pos.getY(), pos.getZ());
+		if (idx < 0 || status == null || status[idx] == 0) {
+			return null;
+		}
+		int y = pos.getY() - placement.origin().getY();
+		if (layerY.isPresent() && (upTo ? y > layerY.getAsInt() : y != layerY.getAsInt())) {
+			return null;
+		}
+		Matcher.Status st = STATUSES[status[idx] - 1];
+		return st == Matcher.Status.MISSING || st == Matcher.Status.WRONG
+			? new Target(pos.immutable(), transformed[schematic.cells()[idx]], st) : null;
 	}
 
 	/** Incremented on every status change; renderers cache against it. */

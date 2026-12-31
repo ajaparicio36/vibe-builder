@@ -2,6 +2,8 @@ package dev.vibebuilder.hologram;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.vibebuilder.library.Schematic;
@@ -21,6 +23,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -311,6 +314,31 @@ class DiffIndexTest {
 		d.invalidate(new BlockPos(0, 1, 0), w);
 		assertFalse(d.layersDone(1, 1));
 		assertInvariant(d);
+	}
+
+	@Test
+	void theLineStopsAtTheFirstBlockStillToPlace() {
+		Schematic s = stone(3, 3, 1);
+		FakeWorld w = new FakeWorld();
+		DiffIndex d = built(s, at(s, new BlockPos(10, 64, 10), Rotation.NONE, Mirror.NONE), w);
+		Vec3 from = new Vec3(5.5, 65.5, 10.5);
+		Vec3 to = new Vec3(20.5, 65.5, 10.5);
+		OptionalInt all = OptionalInt.empty();
+		assertEquals(new DiffIndex.Target(new BlockPos(10, 65, 10), STONE, Matcher.Status.MISSING), d.firstOnLine(from, to, all, false));
+
+		w.blocks.put(new BlockPos(10, 65, 10), STONE); // built: look past it
+		w.blocks.put(new BlockPos(11, 65, 10), Blocks.DIRT.defaultBlockState());
+		d.invalidate(new BlockPos(10, 65, 10), w);
+		d.invalidate(new BlockPos(11, 65, 10), w);
+		assertEquals(new DiffIndex.Target(new BlockPos(11, 65, 10), STONE, Matcher.Status.WRONG), d.firstOnLine(from, to, all, false));
+
+		assertNull(d.firstOnLine(from, new Vec3(9.5, 65.5, 10.5), all, false)); // too short
+		assertNull(d.firstOnLine(from, to, OptionalInt.of(0), true)); // layer 1 is shaved off
+		assertNull(d.firstOnLine(from, to, OptionalInt.of(2), false)); // only layer 2 shows
+		assertNotNull(d.firstOnLine(from, to, OptionalInt.of(2), true));
+
+		// from inside the last cell: that one does not count
+		assertNull(d.firstOnLine(new Vec3(12.5, 65.5, 10.5), to, all, false));
 	}
 
 	@Test
