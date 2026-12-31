@@ -99,8 +99,12 @@ Copying a finished schematic into `<game folder>/schematics/vibe/`.
 _Avoid_: Deploy, install
 
 **Library**:
-The mod's list of `.schem` files under the game folder's `schematics/` folder, opened with `J`.
+The mod's screen for the `.schem` files under the game folder's `schematics/` folder, opened with `J`: a list, and the selected one in 3D.
 _Avoid_: Browser, gallery
+
+**Front**:
+The south side of a schematic (+z), before it is turned. The `front` render shows it, and the arrow on the grid under a build points out of it.
+_Avoid_: Entrance, face
 
 ## Mod
 

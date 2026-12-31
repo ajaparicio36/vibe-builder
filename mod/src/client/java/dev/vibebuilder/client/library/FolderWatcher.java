@@ -11,8 +11,10 @@ import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -29,7 +31,17 @@ public final class FolderWatcher {
 
 	private static @Nullable Path pending;
 
+	/** Files this game is about to write itself, so they need no toast; client thread only. */
+	private static final Set<Path> OWN = new HashSet<>();
+
 	private FolderWatcher() {}
+
+	/** Skips the toast for {@code file} the next time it shows up in the watched folder. */
+	static void ignoreNext(Path file) {
+		if (Library.vibeDir().equals(file.getParent())) {
+			OWN.add(file);
+		}
+	}
 
 	public static void start() {
 		Thread t = new Thread(FolderWatcher::run, "vibebuilder-watch");
@@ -116,7 +128,7 @@ public final class FolderWatcher {
 	}
 
 	private static void offer(Minecraft mc, Path file) {
-		if (mc.level == null || !Files.isRegularFile(file)) {
+		if (OWN.remove(file) || mc.level == null || !Files.isRegularFile(file)) {
 			return;
 		}
 		pending = file;

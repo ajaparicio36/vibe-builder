@@ -3,6 +3,7 @@
 A client-side Fabric mod for Minecraft Java 26.4. It loads Sponge `.schem` files and helps you build them:
 
 - a hologram you can move, rotate, mirror and lock: missing blocks show as see-through copies of the right block, wrong blocks show red
+- a library that shows each schematic in 3D before you place it
 - a panel at the top left with progress, the nearest block to place and the keys that work right now
 - a materials screen that shows what is still missing
 - a creative-mode paste with one level of undo
@@ -29,7 +30,7 @@ On Windows PowerShell use `.\gradlew build`. If Gradle says it needs "at least J
 
 The jar is `build/libs/vibe-builder-0.1.0.jar`. Copy it to your `mods/` folder with Fabric API. Ignore the `-sources` jar.
 
-`./gradlew runClientGameTest` opens a real client, plays through the hologram features, and saves screenshots under `build/run/clientGameTest/screenshots/`. It uses its own game folder.
+`./gradlew runClientGameTest` opens a real client, plays through the hologram features and the library, and saves screenshots under `build/run/clientGameTest/screenshots/`. It uses its own game folder.
 
 ## Keys and commands
 

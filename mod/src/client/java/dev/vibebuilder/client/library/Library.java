@@ -8,14 +8,13 @@ import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.library.Schematic;
 import dev.vibebuilder.library.SchematicLoader.Failed;
 import dev.vibebuilder.library.SchematicLoader.Loaded;
-import dev.vibebuilder.library.SchematicLoader.LoadResult;
+import dev.vibebuilder.library.SchematicNames;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -31,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 /** The schematics folder and the one way a file becomes the active hologram. CLIENT THREAD ONLY. */
 public final class Library {
 	public record Entry(Path file, String name, long size, FileTime modified) {}
+
+	private static final String EXTENSION = ".schem";
 
 	private Library() {}
 
@@ -53,7 +54,7 @@ public final class Library {
 	public static @Nullable Path resolve(String rel) {
 		Path r = root();
 		Path p = r.resolve(rel).normalize();
-		return p.startsWith(r) && p.getFileName() != null && p.getFileName().toString().endsWith(".schem") ? p : null;
+		return p.startsWith(r) && p.getFileName() != null && p.getFileName().toString().endsWith(EXTENSION) ? p : null;
 	}
 
 	/** Every .schem under the schematics folder, newest first. */
@@ -63,7 +64,7 @@ public final class Library {
 			return List.of();
 		}
 		try (Stream<Path> walk = Files.walk(r)) {
-			return walk.filter(p -> p.getFileName().toString().endsWith(".schem") && Files.isRegularFile(p))
+			return walk.filter(p -> p.getFileName().toString().endsWith(EXTENSION) && Files.isRegularFile(p))
 				.map(Library::entry)
 				.flatMap(Stream::ofNullable)
 				.sorted(Comparator.comparing(Entry::modified).reversed())
@@ -82,21 +83,53 @@ public final class Library {
 		}
 	}
 
-	/**
-	 * Loads off-thread, then makes the file the active hologram. {@code after} sees the result on the client thread
-	 * once it was applied (or failed); without it a failure goes to the action bar.
-	 */
-	public static void activate(Path file, @Nullable Consumer<LoadResult> after) {
+	/** Loads off-thread, then makes the file the active hologram; a failure goes to the action bar. */
+	public static void activate(Path file) {
 		SchematicLoads.loadAsync(file, result -> {
-			if (result instanceof Loaded loaded) {
-				apply(file, loaded.schematic());
-			} else if (result instanceof Failed failed && after == null) {
-				Minecraft.getInstance().gui.hud.setOverlayMessage(Component.translatable("vibebuilder.load.failed", failed.reason()), false);
-			}
-			if (after != null) {
-				after.accept(result);
+			switch (result) {
+				case Loaded loaded -> apply(file, loaded.schematic());
+				case Failed failed -> Minecraft.getInstance().gui.hud.setOverlayMessage(
+					Component.translatable("vibebuilder.load.failed", failed.reason()), false);
 			}
 		});
+	}
+
+	/** Makes an already loaded file the active hologram, instead of anything still loading. */
+	static void place(Path file, Schematic s) {
+		SchematicLoads.cancelAll();
+		apply(file, s);
+	}
+
+	/** Renames within the same folder, along with its saved placements. Returns the translation key of what went wrong. */
+	static @Nullable String rename(Entry entry, String name) {
+		if (!SchematicNames.valid(name)) {
+			return "vibebuilder.rename.invalid";
+		}
+		try {
+			Path target = entry.file().resolveSibling(name + EXTENSION);
+			if (Files.exists(target)) {
+				return "vibebuilder.rename.exists";
+			}
+			Files.move(entry.file(), target);
+			FolderWatcher.ignoreNext(target);
+			PlacementStore.renamed(entry.name(), relative(target));
+			HologramState.renamed(entry.file(), target);
+			return null;
+		} catch (IOException | RuntimeException e) {
+			VibeBuilder.LOGGER.warn("Could not rename {}", entry.file(), e);
+			return "vibebuilder.rename.failed";
+		}
+	}
+
+	/** Deletes the file. False when that failed. */
+	static boolean delete(Entry entry) {
+		try {
+			Files.deleteIfExists(entry.file());
+			return true;
+		} catch (IOException | RuntimeException e) {
+			VibeBuilder.LOGGER.warn("Could not delete {}", entry.file(), e);
+			return false;
+		}
 	}
 
 	/** Brings back this world's last locked hologram, if there is one. */
@@ -104,7 +137,7 @@ public final class Library {
 		String active = PlacementStore.activeFile();
 		Path file = active == null ? null : resolve(active);
 		if (file != null && Files.isRegularFile(file)) {
-			activate(file, null);
+			activate(file);
 		}
 	}
 

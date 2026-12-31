@@ -99,6 +99,13 @@ public final class HologramState {
 		}
 	}
 
+	/** The active schematic's file has moved. */
+	public static void renamed(Path from, Path to) {
+		if (from.equals(file)) {
+			file = to;
+		}
+	}
+
 	public static void activate(Path f, Schematic s, Placement p, Mode m) {
 		file = f;
 		schematic = s;

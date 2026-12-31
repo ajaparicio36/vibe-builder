@@ -53,7 +53,7 @@ public final class HologramClientTest implements FabricClientGameTest {
 
 	private static void placing(ClientGameTestContext ctx, Path file) {
 		ctx.getInput().lookAt(0, 20);
-		ctx.runOnClient(mc -> Library.activate(file, null));
+		ctx.runOnClient(mc -> Library.activate(file));
 		ctx.waitFor(mc -> HologramState.mode() == Mode.PLACING);
 		check(ctx, "no blocks right away", HologramState.index() == null);
 		ctx.takeScreenshot("placing-box");
@@ -145,7 +145,7 @@ public final class HologramClientTest implements FabricClientGameTest {
 		ctx.takeScreenshot("hidden");
 		ctx.getInput().pressKey(InputConstants.KEY_H);
 		ctx.waitTicks(2);
-		ctx.runOnClient(mc -> Library.activate(other, null));
+		ctx.runOnClient(mc -> Library.activate(other));
 		ctx.waitFor(mc -> HologramState.mode() == Mode.PLACING);
 		ctx.getInput().holdKeyFor(InputConstants.KEY_DELETE, 2 * SECOND); // cancels, and must not go on to clear
 		ctx.waitTicks(5);
