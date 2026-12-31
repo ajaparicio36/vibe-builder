@@ -161,7 +161,10 @@ All keys are in the "Vibe Builder" group in Controls, so you can rebind them. Th
 | `J` | Open the schematic library |
 | `Y` | Use the newest new schematic |
 | `Arrow keys` | Nudge the hologram forward, back, left, right (relative to where you face) |
-| `Home` / `End` | Nudge up / down |
+| `Left Alt` (hold) + arrow keys | Nudge by 10 blocks |
+| `Home` / `End`, or `Left Alt` (hold) + scroll | While placing: nudge up / down |
+| `U` | While placing: change what you hold the hologram by: its corner, its middle, or the middle of its front |
+| `Backspace` | While placing: stop the hologram where it is, or make it follow your crosshair again |
 | `Z` | Rotate 90 degrees clockwise |
 | `M` | Cycle the mirror: none, left-right, front-back |
 | `Enter` | Lock or unlock the hologram |
@@ -173,7 +176,9 @@ All keys are in the "Vibe Builder" group in Controls, so you can rebind them. Th
 | `V` (hold) | Show the name of the block that belongs at the spot you look at |
 | `B` | Open or close the materials screen |
 
-Moving, rotating and mirroring work only before you lock. The first nudge, rotation, mirror or lock stops the hologram from following your crosshair. Unlock to move it again.
+Moving, rotating and mirroring work only before you lock. The hologram follows your crosshair, up to 96 blocks away, until you nudge it, press `Backspace` or lock it. `Z` turns it around the block you hold it by. Your choice with `U` is remembered.
+
+A grid lies under the hologram while you place it, and an arrow points out of its front. The panel says which way the front faces.
 
 While placing you see a white box. Stand still for 1 second and the blocks show too. They hide again when you or the hologram moves.
 

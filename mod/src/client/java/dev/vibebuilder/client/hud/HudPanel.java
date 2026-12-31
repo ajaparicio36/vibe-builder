@@ -8,10 +8,12 @@ import dev.vibebuilder.hologram.Compass;
 import dev.vibebuilder.hologram.DiffIndex;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.HologramState.Mode;
+import dev.vibebuilder.hologram.Placement;
 import dev.vibebuilder.library.Schematic;
 import dev.vibebuilder.materials.MaterialsModel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
@@ -87,8 +89,17 @@ public final class HudPanel {
 		out.add(text(Component.translatable("vibebuilder.panel.title", fit(font, s.name()), state),
 			HologramState.hidden() ? RED : locked ? GREEN : AMBER));
 		if (!locked) {
+			Placement p = HologramState.placement();
+			if (p != null) {
+				out.add(text(Component.translatable("vibebuilder.panel.front", Component.translatable("vibebuilder.direction." + p.front().getName())), WHITE));
+				out.add(text(Component.translatable("vibebuilder.panel.at", p.origin().getX(), p.origin().getY(), p.origin().getZ()), GREY));
+			}
 			out.add(key(PlacementControls.LOCK.getTranslatedKeyMessage(), "lock"));
-			out.add(key(nudgeKeys(), "move"));
+			out.add(key(PlacementControls.FOLLOW.getTranslatedKeyMessage(), PlacementControls.following() ? "stop" : "follow"));
+			out.add(key(PlacementControls.ALIGN.getTranslatedKeyMessage(), "align." + PlacementStore.align().name().toLowerCase(Locale.ROOT)));
+			Component alt = PlacementControls.SHAVE_LAYERS.getTranslatedKeyMessage();
+			out.add(new Line.Text(nudgeKeys(), Component.translatable("vibebuilder.panel.move", alt, PlacementControls.BIG_NUDGE), GREY, 0));
+			out.add(key(Component.translatable("vibebuilder.panel.scroll", alt), "height"));
 			out.add(key(PlacementControls.ROTATE.getTranslatedKeyMessage(), "turn"));
 			out.add(key(PlacementControls.MIRROR.getTranslatedKeyMessage(), "mirror"));
 			out.add(key(PlacementControls.CLEAR.getTranslatedKeyMessage(), "cancel"));

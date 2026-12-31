@@ -36,7 +36,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Remembers locked placements per world and dimension in {@code <configDir>/vibebuilder/placements.json}:
  * {@code {worldKey: {dimId: {active, files: {rel: {origin, rotation, mirror, locked, layer, upTo, pins}}}}},
- * "ui:compact": bool, "ui:librarySeen": millis}}. No world key contains a colon except those starting with "server:".
+ * "ui:compact": bool, "ui:librarySeen": millis,
+ * "ui:align": name}}. No world key contains a colon except those starting with "server:".
  * CLIENT THREAD ONLY. The file is untrusted input: anything of the wrong shape is ignored.
  */
 public final class PlacementStore {
@@ -46,6 +47,7 @@ public final class PlacementStore {
 
 	private static final long FLUSH_INTERVAL_MS = 1000;
 	private static final String COMPACT = "ui:compact";
+	private static final String ALIGN = "ui:align";
 	private static final String LIBRARY_SEEN = "ui:librarySeen";
 
 	private static @Nullable JsonObject root;
@@ -183,6 +185,21 @@ public final class PlacementStore {
 
 	public static void setCompactPanel(boolean on) {
 		root().addProperty(COMPACT, on);
+		dirty = true;
+	}
+
+	/** What new holograms are held by; the same in every world. */
+	public static Placement.Align align() {
+		for (Placement.Align a : Placement.Align.values()) {
+			if (root().get(ALIGN) instanceof JsonPrimitive p && a.name().equals(p.getAsString())) {
+				return a;
+			}
+		}
+		return Placement.Align.CORNER;
+	}
+
+	public static void setAlign(Placement.Align align) {
+		root().addProperty(ALIGN, align.name());
 		dirty = true;
 	}
 

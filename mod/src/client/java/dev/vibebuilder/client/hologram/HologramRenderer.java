@@ -2,6 +2,7 @@ package dev.vibebuilder.client.hologram;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import dev.vibebuilder.hologram.DiffIndex;
 import dev.vibebuilder.hologram.HologramState;
 import dev.vibebuilder.hologram.Matcher;
@@ -40,6 +41,8 @@ public final class HologramRenderer {
 	private static final int CELL_CAP = 20000;
 	private static final int RADIUS = 96;
 	private static final float EPS = 0.002f;
+	/** Off the ground, so the two do not flicker through each other. */
+	private static final double GRID_LIFT = 0.03;
 	private static final int PLACING_COLOR = 0xFFFFFFFF;
 	private static final int MISSING_OUTLINE = 0xFF00E5FF;
 	private static final int WRONG_OUTLINE = 0xFFFF3030;
@@ -174,6 +177,7 @@ public final class HologramRenderer {
 				box(buf, pose, (float) (b.minX() - cam.x), (float) (b.minY() - cam.y), (float) (b.minZ() - cam.z),
 					(float) (b.maxX() + 1 - cam.x), (float) (b.maxY() + 1 - cam.y), (float) (b.maxZ() + 1 - cam.z),
 					PLACING_COLOR, width));
+			submitGround(ctx, placement, cam, width);
 		}
 		DiffIndex index = HologramState.index();
 		if (index == null) {
@@ -217,6 +221,23 @@ public final class HologramRenderer {
 				}
 			});
 		}
+	}
+
+	/** The grid under the build and the arrow out of its front. */
+	private static void submitGround(LevelSubmitContext ctx, Placement p, Vec3 cam, float lineWidth) {
+		BoundingBox b = p.worldBox();
+		PoseStack stack = ctx.poseStack();
+		stack.pushPose();
+		stack.translate(b.minX() + b.getXSpan() / 2.0 - cam.x, b.minY() + GRID_LIFT - cam.y, b.minZ() + b.getZSpan() / 2.0 - cam.z);
+		Direction front = p.front();
+		stack.rotate(Axis.YP.rotationDegrees((float) Math.toDegrees(Math.atan2(front.getStepX(), front.getStepZ()))));
+		stack.translate(-p.width() / 2.0, 0, -p.length() / 2.0);
+		int step = GroundGrid.step(p.width(), p.length());
+		ctx.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.linesTranslucent(),
+			(pose, buf) -> GroundGrid.lines(buf, pose, p.width(), p.length(), step, GroundGrid.COLOR, lineWidth));
+		ctx.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.debugQuads(),
+			(pose, buf) -> GroundGrid.arrow(buf, pose, p.width(), p.length(), step, GroundGrid.ARROW));
+		stack.popPose();
 	}
 
 	/** Cell list for the camera's block, rebuilt only when the camera block, index version, reveal or layer change. */

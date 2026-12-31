@@ -120,6 +120,10 @@ _Avoid_: Preview mode
 Fixing the hologram's position so the mod can compare it with the world. Unlocking returns to placing.
 _Avoid_: Confirm, anchor
 
+**Alignment**:
+The block a hologram is held by while placing: its corner, its middle, or the middle of its front. That block goes where you aim, and turning goes around it.
+_Avoid_: Anchor, pivot, origin (that is the minimum corner)
+
 **Panel**:
 The box at the top left of the screen that shows the hologram's progress, the visible layers and the keys that work right now. It hides with F1, F3 and menus.
 _Avoid_: HUD, overlay

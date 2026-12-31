@@ -20,7 +20,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
@@ -32,6 +31,8 @@ public final class Library {
 	public record Entry(Path file, String name, long size, FileTime modified) {}
 
 	private static final String EXTENSION = ".schem";
+	/** Far beyond a player's reach: a big build is easier to aim from a distance. */
+	private static final double AIM_REACH = 96;
 
 	private Library() {}
 
@@ -152,17 +153,17 @@ public final class Library {
 			PlacementStore.remember(); // now the active one: the file to bring back at the next login
 			return;
 		}
-		Placement p = new Placement(crosshairOrigin(Minecraft.getInstance()), Rotation.NONE, Mirror.NONE, s.width(), s.height(), s.length());
+		Minecraft mc = Minecraft.getInstance();
+		BlockPos aim = aim(mc);
+		BlockPos at = aim != null ? aim : mc.player == null ? BlockPos.ZERO : mc.player.blockPosition();
+		Placement p = new Placement(at, Rotation.NONE, Mirror.NONE, s.width(), s.height(), s.length()).heldAt(at, PlacementStore.align());
 		HologramState.activate(file, s, p, Mode.PLACING);
 		PlacementControls.setFollow(true);
 	}
 
-	/** The block in front of the targeted face, or the player's own block when nothing is targeted. */
-	public static BlockPos crosshairOrigin(Minecraft mc) {
-		if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-			return hit.getBlockPos().relative(hit.getDirection());
-		}
-		Player player = mc.player;
-		return player == null ? BlockPos.ZERO : player.blockPosition();
+	/** The block in front of the face you look at, however far within {@link #AIM_REACH}; null when you look at none. */
+	static @Nullable BlockPos aim(Minecraft mc) {
+		return mc.player != null && mc.player.pick(AIM_REACH, 1, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+			? hit.getBlockPos().relative(hit.getDirection()) : null;
 	}
 }
