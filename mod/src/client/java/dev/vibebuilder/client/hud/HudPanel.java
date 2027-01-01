@@ -33,7 +33,7 @@ public final class HudPanel {
 	private static final int MARGIN = 6;
 	private static final int PAD = 5;
 	private static final int LINE = 12;
-	private static final int ICON_LINE = 18;
+	private static final int ICON_LINE = 16;
 	private static final int MAX_NAME = 120;
 	private static final long PINS_REFRESH_NANOS = 250_000_000L;
 	private static final int BACKGROUND = 0xB0101216;
@@ -118,6 +118,7 @@ public final class HudPanel {
 			out.add(key(Materials.OPEN.getTranslatedKeyMessage(), "materials"));
 			out.add(new Line.Text(PlacementControls.AUTO_PICK.getTranslatedKeyMessage(), PlacementControls.autoPickText(),
 				PlacementStore.autoPick() ? GREEN : GREY, 0));
+			out.add(new Line.Text(PlacementControls.ONLY_HELD.getTranslatedKeyMessage(), onlyHeld(font, d), HologramState.onlyHeld() ? GREEN : GREY, 0));
 			out.add(key(PlacementControls.LOCK.getTranslatedKeyMessage(), "unlock"));
 			out.add(new Line.Text(Component.translatable("vibebuilder.panel.hold", PlacementControls.CLEAR.getTranslatedKeyMessage()),
 				Component.translatable("vibebuilder.panel.clear"), GREY, PlacementControls.clearProgress()));
@@ -166,6 +167,15 @@ public final class HudPanel {
 		boolean wrong = t.status() == Matcher.Status.WRONG;
 		return new Line.Material(new ItemStack(t.state().getBlock().asItem()),
 			wrong ? Component.translatable("vibebuilder.panel.should_be", name) : Component.literal(name), wrong ? RED : WHITE);
+	}
+
+	private static Component onlyHeld(Font font, @Nullable DiffIndex d) {
+		Item only = d == null ? null : d.only();
+		if (only == null) {
+			return Component.translatable(HologramState.onlyHeld() ? "vibebuilder.only_held.on" : "vibebuilder.only_held.off");
+		}
+		return Component.translatable(HologramRenderer.nothingShows() ? "vibebuilder.panel.only_none" : "vibebuilder.panel.only",
+			fit(font, new ItemStack(only).getHoverName().getString()));
 	}
 
 	/** Refreshed a few times a second: counting the inventory every frame is wasted work. */

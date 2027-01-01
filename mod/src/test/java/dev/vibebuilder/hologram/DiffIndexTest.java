@@ -19,6 +19,8 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -353,6 +355,40 @@ class DiffIndexTest {
 		d.forEachVisible(new BlockPos(0, 70, 0), 100, OptionalInt.of(1), true, 1000, (pos, t, st) -> got.add(pos));
 		assertEquals(8, got.size()); // up to layer 1: layers 0 and 1
 		assertTrue(got.stream().allMatch(p -> p.getY() <= 71));
+	}
+
+	@Test
+	void showOnlyLimitsTheViewToOneItem() {
+		BlockState wallTorch = Blocks.WALL_TORCH.defaultBlockState();
+		BlockState torch = Blocks.TORCH.defaultBlockState();
+		// the palette holds an unused glass entry too
+		Schematic s = new Schematic("t", 4, 1, 1, new BlockState[] {AIR, STONE, torch, wallTorch, Blocks.GLASS.defaultBlockState()},
+			new int[] {1, 2, 3, 0}, 0, Map.of());
+		DiffIndex d = built(s, at(s, BlockPos.ZERO, Rotation.NONE, Mirror.NONE), new FakeWorld());
+		OptionalInt all = OptionalInt.empty();
+		List<BlockPos> got = new ArrayList<>();
+		int v = d.version();
+
+		d.showOnly(Items.TORCH); // both kinds are placed with the same item
+		assertTrue(d.version() > v);
+		assertEquals(Items.TORCH, d.only());
+		d.forEachVisible(BlockPos.ZERO, 50, all, false, 2, (pos, t, st) -> got.add(pos)); // the cap counts shown cells only
+		assertEquals(Set.of(new BlockPos(1, 0, 0), new BlockPos(2, 0, 0)), Set.copyOf(got));
+		assertNull(d.targetAt(BlockPos.ZERO, all, false));
+		assertNotNull(d.targetAt(new BlockPos(1, 0, 0), all, false));
+		assertEquals(3, d.missing());
+
+		v = d.version();
+		d.showOnly(Items.TORCH);
+		assertEquals(v, d.version());
+
+		for (Item none : new Item[] {Items.DIAMOND_PICKAXE, Items.GLASS, null}) {
+			d.showOnly(Items.STONE);
+			d.showOnly(none);
+			assertNull(d.only());
+			assertNotNull(d.targetAt(BlockPos.ZERO, all, false));
+			assertNotNull(d.targetAt(new BlockPos(1, 0, 0), all, false));
+		}
 	}
 
 	@Test

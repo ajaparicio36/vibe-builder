@@ -1,10 +1,12 @@
 package dev.vibebuilder.hologram;
 
 import dev.vibebuilder.library.Schematic;
+import dev.vibebuilder.materials.MaterialCounter;
 import java.util.Arrays;
 import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -49,6 +51,10 @@ public final class DiffIndex {
 	private int wrong;
 	private int correct;
 	private int version;
+	private @Nullable Item asked;
+	private @Nullable Item only;
+	/** Per palette entry, whether it shows; null shows all. */
+	private boolean @Nullable [] shown;
 
 	public DiffIndex(Schematic s, Placement p) {
 		this.schematic = s;
@@ -200,11 +206,39 @@ public final class DiffIndex {
 		return schematic.palette()[p];
 	}
 
+	/**
+	 * Only cells placed with {@code item} count as visible from now on. Null, or an item this build has no use for,
+	 * brings everything back. Counts and layers are not affected.
+	 */
+	public void showOnly(@Nullable Item item) {
+		if (item == asked) {
+			return;
+		}
+		asked = item;
+		boolean[] match = new boolean[transformed.length];
+		boolean any = false;
+		for (int i = 0; i < match.length; i++) {
+			match[i] = neededByPalette[i] > 0 && MaterialCounter.cost(transformed[i]) instanceof MaterialCounter.Cost.Items cost && cost.item() == item;
+			any |= match[i];
+		}
+		Item now = any ? item : null;
+		if (now != only) {
+			only = now;
+			shown = any ? match : null;
+			version++;
+		}
+	}
+
+	/** The item {@link #showOnly} limits the view to; null when everything shows. */
+	public @Nullable Item only() {
+		return only;
+	}
+
 	/** A cell still to place or fix, and the block that belongs there. */
 	public record Target(BlockPos pos, BlockState state, Matcher.Status status) {}
 
 	/**
-	 * The first MISSING or WRONG cell on the line from {@code from} to {@code to}, among the visible layers. The block
+	 * The first MISSING or WRONG cell on the line from {@code from} to {@code to}, among the visible cells. The block
 	 * {@code from} is in does not count, or standing inside a build would hide the rest of it.
 	 */
 	public @Nullable Target firstOnLine(Vec3 from, Vec3 to, OptionalInt layerY, boolean upTo) {
@@ -219,6 +253,9 @@ public final class DiffIndex {
 	public @Nullable Target targetAt(BlockPos pos, OptionalInt layerY, boolean upTo) {
 		int idx = localIndex(pos.getX(), pos.getY(), pos.getZ());
 		if (idx < 0 || status == null || status[idx] == 0) {
+			return null;
+		}
+		if (shown != null && !shown[schematic.cells()[idx]]) {
 			return null;
 		}
 		int y = pos.getY() - placement.origin().getY();
@@ -303,6 +340,9 @@ public final class DiffIndex {
 						}
 						int st = status[idx] - 1;
 						if (st != Matcher.Status.MISSING.ordinal() && st != Matcher.Status.WRONG.ordinal()) {
+							continue;
+						}
+						if (shown != null && !shown[cells[idx]]) {
 							continue;
 						}
 						long dx = x - camera.getX();

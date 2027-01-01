@@ -33,6 +33,7 @@ public final class HologramState {
 	private static @Nullable Vec3 lastPlayerPos;
 	private static int stillTicks;
 	private static boolean hidden;
+	private static boolean onlyHeld;
 	/** The visible layers had something left to place since they were chosen; only then may they move on by themselves. */
 	private static boolean layerWasOpen;
 	private static final SequencedSet<Item> PINS = new LinkedHashSet<>();
@@ -84,6 +85,15 @@ public final class HologramState {
 		hidden = on;
 	}
 
+	/** True while only the cells for the block in the player's hand should show. */
+	public static boolean onlyHeld() {
+		return onlyHeld;
+	}
+
+	public static void setOnlyHeld(boolean on) {
+		onlyHeld = on;
+	}
+
 	/** Materials pinned to the panel, oldest first. */
 	public static SequencedSet<Item> pins() {
 		return Collections.unmodifiableSequencedSet(PINS);
@@ -113,6 +123,7 @@ public final class HologramState {
 		mode = m;
 		reveal = false;
 		hidden = false;
+		onlyHeld = false;
 		PINS.clear();
 		setLayer(OptionalInt.empty(), false);
 		rebuildIndex();
@@ -202,6 +213,7 @@ public final class HologramState {
 		mode = Mode.NONE;
 		reveal = false;
 		hidden = false;
+		onlyHeld = false;
 		PINS.clear();
 		setLayer(OptionalInt.empty(), false);
 	}

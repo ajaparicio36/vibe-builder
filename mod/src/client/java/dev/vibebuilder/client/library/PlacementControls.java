@@ -43,6 +43,7 @@ public final class PlacementControls {
 	public static final KeyMapping COMPACT = key("compact", InputConstants.KEY_N);
 	public static final KeyMapping OPACITY = key("opacity", InputConstants.KEY_GRAVE);
 	public static final KeyMapping AUTO_PICK = key("auto_pick", InputConstants.KEY_F7);
+	public static final KeyMapping ONLY_HELD = key("only_held", InputConstants.KEY_F8);
 	public static final KeyMapping ALIGN = key("align", InputConstants.KEY_U);
 	public static final KeyMapping FOLLOW = key("follow", InputConstants.KEY_BACKSPACE);
 	/** Forward, left, back, right. */
@@ -96,6 +97,12 @@ public final class PlacementControls {
 		}
 		while (COMPACT.consumeClick()) {
 			PlacementStore.setCompactPanel(!PlacementStore.compactPanel());
+		}
+		while (ONLY_HELD.consumeClick()) {
+			if (HologramState.mode() == Mode.LOCKED) {
+				HologramState.setOnlyHeld(!HologramState.onlyHeld());
+				mc.gui.hud.setOverlayMessage(Component.translatable(HologramState.onlyHeld() ? "vibebuilder.only_held.on" : "vibebuilder.only_held.off"), false);
+			}
 		}
 		while (AUTO_PICK.consumeClick()) {
 			PlacementStore.setAutoPick(!PlacementStore.autoPick());

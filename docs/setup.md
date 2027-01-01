@@ -174,7 +174,8 @@ All keys are in the "Vibe Builder" group in Controls, so you can rebind them. Th
 | `H` | Hide or show the hologram |
 | `N` | Shrink the panel to one line, or expand it |
 | `` ` `` (hold) + scroll | Make the hologram's blocks more or less see-through, from 10% to 100% |
-| `F7` | Turn auto-switch on or off: your hotbar goes to the block that belongs where you are about to place |
+| `F7` | Turn auto-switch on or off: the block that belongs where you are about to place goes into your hand |
+| `F8` | On a locked hologram: show only the blocks like the one you hold, or all blocks again |
 | `V` (hold) | Show the name of the block that belongs at the spot you look at |
 | `B` | Open or close the materials screen |
 
@@ -192,7 +193,9 @@ To build from the ground up, hold `Left Alt` and scroll down until only the firs
 
 The panel names the hologram block you look at, if it is not placed yet. When the wrong block is there, it says what it should be.
 
-With auto-switch on (`F7`), aiming at a spot within reach selects the right block if it is on your hotbar. You still place it yourself. Each spot switches once, so you can pick another slot by hand, and it never switches while you mine or eat.
+With auto-switch on (`F7`), aiming at a spot within reach selects the right block on your hotbar. If it is only in your inventory, the mod swaps it with an empty hotbar slot, or with the block you have not held for the longest time. Tools and food stay where they are, so keep at least one slot free or with a block in it. You still place every block yourself. Each spot switches once, so you can pick another slot by hand, and it never switches while you mine or eat. Some servers do not allow mods that move items for you, so check the rules first.
+
+With `F8` on, only the spots for the block in your hand show, in the layers that are visible. Everything shows while you hold a tool or a block this build does not use. When your stack runs out, the last block stays shown. The panel says which block you see, and when there is none left to place in the visible layers.
 
 The mod remembers each locked schematic's position, rotation, mirror, layers and pins, per world or server. The one you used last comes back when you log in again. A hologram you never locked is not saved.
 
