@@ -108,10 +108,24 @@ public final class HologramRenderer {
 		if (!index.built()) {
 			index.buildStep(mc.level::getBlockState, BUILD_BUDGET);
 		}
+		showOnlyHeld(index, mc.player);
 		lookedAt = mc.player == null || HologramState.hidden() ? null : look(index, mc.player);
 		if (HologramState.reveal() && lookedAt != null) {
 			mc.gui.hud.setOverlayMessage(lookedAt.state().getBlock().getName(), false);
 		}
+	}
+
+	private static void showOnlyHeld(DiffIndex index, @Nullable Player player) {
+		if (!HologramState.onlyHeld() || HologramState.mode() != HologramState.Mode.LOCKED) {
+			index.showOnly(null);
+		} else if (player != null && !player.getInventory().getSelectedItem().isEmpty()) { // used up: keep showing where the next stack goes
+			index.showOnly(player.getInventory().getSelectedItem().getItem());
+		}
+	}
+
+	/** True when no cell showed the last time the hologram was drawn. */
+	public static boolean nothingShows() {
+		return cachedCells.isEmpty();
 	}
 
 	/** Follows the player's view up to where the world blocks it, as far as the hologram is drawn. */

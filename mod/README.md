@@ -52,7 +52,8 @@ Keys are in the "Vibe Builder" group in Controls and work while no screen is ope
 | `H` | Hide or show the hologram |
 | `N` | Shrink or expand the panel |
 | `` ` `` (hold) + scroll | Make the hologram more or less see-through |
-| `F7` | Turn auto-switch on or off: select the hologram's block on your hotbar |
+| `F7` | Turn auto-switch on or off: take the hologram's block in hand, from the hotbar or the inventory |
+| `F8` | Show only the hologram blocks like the one you hold, or all again |
 | `V` (hold) | Show the block that belongs where you look |
 | `B` | Open the materials screen |
 

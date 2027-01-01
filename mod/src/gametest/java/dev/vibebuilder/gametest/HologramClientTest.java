@@ -20,6 +20,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -46,6 +48,8 @@ public final class HologramClientTest implements FabricClientGameTest {
 			look(ctx);
 			opacity(ctx);
 			autoPick(ctx, world);
+			fetch(ctx, world);
+			onlyHeld(ctx, world);
 			panel(ctx);
 			materials(ctx);
 			cancelAndHide(ctx, other);
@@ -232,6 +236,72 @@ public final class HologramClientTest implements FabricClientGameTest {
 		world.getServer().runCommand("setblock %d %d %d minecraft:dirt".formatted(a.getX(), a.getY() + 1, a.getZ()));
 		world.getServer().runCommand("clear @a");
 		world.getServer().runCommand("tp @a 0.5 %d 0.5 0 20".formatted(a.getY()));
+		ctx.waitTicks(10);
+	}
+
+	private static boolean has(ClientGameTestContext ctx, TestSingleplayerContext world, int slot, Item item) {
+		return ctx.computeOnClient(mc -> mc.player.getInventory().getItem(slot).is(item))
+			&& world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getInventory().getItem(slot).is(item));
+	}
+
+	/** Auto-switch with the blocks in the inventory and a full hotbar: two blocks, the rest tools. */
+	private static void fetch(ClientGameTestContext ctx, TestSingleplayerContext world) {
+		BlockPos a = HologramState.placement().origin();
+		world.getServer().runCommand("setblock %d %d %d minecraft:air".formatted(a.getX(), a.getY() + 1, a.getZ()));
+		for (int i = 0; i < 9; i++) {
+			world.getServer().runCommand("item replace entity @a hotbar.%d with %s".formatted(i, i == 2 ? "minecraft:dirt" : i == 5 ? "minecraft:sand" : "minecraft:iron_pickaxe"));
+		}
+		world.getServer().runCommand("item replace entity @a inventory.3 with minecraft:oak_log 8");
+		world.getServer().runCommand("item replace entity @a inventory.26 with minecraft:oak_planks 8");
+		world.getServer().runCommand("tp @a %d.5 %d %d.5 0 20".formatted(a.getX(), a.getY(), a.getZ() - 3));
+		ctx.getInput().lookAt(0, 60);
+		ctx.getInput().pressKey(InputConstants.KEY_F7);
+		ctx.getInput().pressKey(InputConstants.KEY_3); // dirt was in hand last, so sand goes first
+		ctx.waitTicks(10);
+		Vec3 log = new Vec3(a.getX() + 0.5, a.getY() + 1, a.getZ() + 0.3);
+		aim(ctx, log);
+		ctx.waitTicks(10);
+		check(ctx, "fetches the log", slot(ctx) == 5 && has(ctx, world, 5, Items.OAK_LOG) && has(ctx, world, 12, Items.SAND));
+		aim(ctx, log.add(1, 0, 0));
+		ctx.waitTicks(10);
+		check(ctx, "fetches the planks", slot(ctx) == 2 && has(ctx, world, 2, Items.OAK_PLANKS) && has(ctx, world, 35, Items.DIRT));
+		check(ctx, "tools stay", has(ctx, world, 0, Items.IRON_PICKAXE) && has(ctx, world, 8, Items.IRON_PICKAXE));
+		ctx.takeScreenshot("fetch");
+		ctx.getInput().pressKey(InputConstants.KEY_F7);
+	}
+
+	private static void onlyHeld(ClientGameTestContext ctx, TestSingleplayerContext world) {
+		BlockPos a = HologramState.placement().origin();
+		world.getServer().runCommand("tp @a 0.5 %d 0.5 0 20".formatted(a.getY()));
+		ctx.waitTicks(10); // the teleport turns the player too
+		ctx.getInput().lookAt(a.offset(1, 1, 0));
+		ctx.getInput().pressKey(InputConstants.KEY_6); // logs
+		ctx.getInput().pressKey(InputConstants.KEY_F8);
+		ctx.waitTicks(10);
+		check(ctx, "only logs", HologramState.index().only() == Items.OAK_LOG
+			&& (HologramRenderer.lookedAt() == null || HologramRenderer.lookedAt().state().is(Blocks.OAK_LOG)));
+		ctx.takeScreenshot("only-logs");
+		ctx.getInput().pressKey(InputConstants.KEY_3);
+		ctx.waitTicks(5);
+		check(ctx, "only planks", HologramState.index().only() == Items.OAK_PLANKS && HologramRenderer.lookedAt().state().is(Blocks.OAK_PLANKS));
+		ctx.takeScreenshot("only-planks");
+		world.getServer().runCommand("item replace entity @a hotbar.2 with minecraft:air");
+		ctx.waitTicks(5);
+		check(ctx, "an empty hand keeps the last block", HologramState.index().only() == Items.OAK_PLANKS);
+		ctx.getInput().pressKey(InputConstants.KEY_1);
+		ctx.waitTicks(5);
+		check(ctx, "a tool shows everything", HologramState.index().only() == null);
+		world.getServer().runCommand("item replace entity @a hotbar.0 with minecraft:cobblestone");
+		ctx.waitTicks(5);
+		check(ctx, "a finished block shows nothing", HologramRenderer.nothingShows());
+		ctx.takeScreenshot("only-none");
+		ctx.getInput().pressKey(InputConstants.KEY_F8);
+		ctx.waitTicks(5);
+		check(ctx, "off shows everything", HologramState.index().only() == null && !HologramRenderer.nothingShows());
+		// back to how the rest of the test expects it
+		world.getServer().runCommand("setblock %d %d %d minecraft:dirt".formatted(a.getX(), a.getY() + 1, a.getZ()));
+		world.getServer().runCommand("clear @a");
+		ctx.getInput().lookAt(0, 20);
 		ctx.waitTicks(10);
 	}
 
